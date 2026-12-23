@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EAF2EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1F19" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Charader">
+<link rel="icon" href="data:,">
+<title>Charader</title>
+<style>
+:root {
+  color-scheme: light dark;
+
+  /* Primitiver */
+  --pine-950: #0C1F19;
+  --pine-900: #153027;
+  --pine-600: #45665A;
+  --pine-500: #6C8A7E;
+  --mist-300: #B4C9BF;
+  --mist-100: #EAF2EE;
+  --mist-50: #FAFCFB;
+  --sun-400: #FFC93C;
+  --red-700: #A8281C;
+  --red-200: #FFB9AE;
+  --s1: .5rem; --s2: .75rem; --s3: 1rem; --s4: 1.5rem; --s5: 2.5rem;
+  --radius: 16px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+
+  /* Semantik, ljust läge */
+  --bg: var(--mist-100);
+  --surface: var(--mist-50);
+  --text: var(--pine-950);
+  --muted: var(--pine-600);
+  --line: var(--pine-500);
+  --accent: var(--sun-400);
+  --on-accent: var(--pine-950);
+  --danger: var(--red-700);
+
+  /* Komponenter */
+  --btn-height: 3.5rem;
+  --btn-solid-bg: var(--text);
+  --btn-solid-text: var(--bg);
+  --slip-bg: var(--mist-50);
+  --slip-text: var(--pine-950);
+  --slip-muted: var(--pine-600);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--pine-950);
+    --surface: var(--pine-900);
+    --text: var(--mist-100);
+    --muted: var(--mist-300);
+    --danger: var(--red-200);
+  }
+}
+
+* { box-sizing: border-box; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 1.0625rem/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+main {
+  max-width: 30rem;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: max(var(--s4), env(safe-area-inset-top)) var(--s3) max(var(--s4), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+h1 { font-size: 2.5rem; line-height: 1.08; font-weight: 800; letter-spacing: -.02em; overflow-wrap: anywhere; }
+h2, legend { font-size: 1.25rem; font-weight: 700; padding: 0; }
+p { overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); font-weight: 600; }
+.error:empty { display: none; }
+.stack { display: grid; gap: var(--s2); }
+.push { margin-top: auto; }
+
+/* Knappar */
+button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+.btn {
+  min-height: var(--btn-height);
+  padding: 0 var(--s3);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  font-weight: 700;
+  transition: transform .12s var(--ease), opacity .12s;
+}
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn:disabled { opacity: .4; cursor: default; }
+.accent { background: var(--accent); color: var(--on-accent); }
+.solid { background: var(--btn-solid-bg); color: var(--btn-solid-text); }
+.outline { background: none; border-color: var(--line); }
+.link { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .2em; justify-self: start; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+h1:focus-visible { outline: none; }
+
+/* Formulär */
+fieldset { border: 0; padding: 0; min-width: 0; }
+fieldset > legend { margin-bottom: var(--s2); }
+.team { background: var(--surface); border-radius: var(--radius); padding: var(--s3); display: grid; gap: var(--s2); }
+.field { display: grid; gap: .25rem; font-weight: 600; }
+.field input, .field textarea {
+  width: 100%;
+  padding: var(--s2);
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  resize: none;
+  field-sizing: content;
+}
+.field textarea { min-height: 6.5rem; }
+.choices { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.choice { position: relative; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice span { display: flex; align-items: center; min-height: 2.75rem; padding: 0 var(--s3); border: 2px solid var(--line); border-radius: var(--radius); font-weight: 600; }
+.choice input:checked + span { background: var(--btn-solid-bg); border-color: var(--btn-solid-bg); color: var(--btn-solid-text); }
+.choice input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 3px; }
+
+/* Ställning och ordlista */
+.rows { list-style: none; padding: 0; display: grid; gap: var(--s1); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); width: 100%; min-height: 3.25rem; padding: var(--s1) var(--s3); border: 0; border-radius: var(--radius); background: var(--surface); text-align: left; }
+.row > :first-child { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.row small { display: block; font-size: .9375rem; font-weight: 400; color: var(--muted); }
+.row b { font-size: 1.375rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.final .row.first { background: var(--accent); color: var(--on-accent); }
+.final .row.first small { color: inherit; }
+.row[aria-pressed] b { font-size: 1.0625rem; }
+.row[aria-pressed="true"] { background: var(--btn-solid-bg); color: var(--btn-solid-text); }
+
+/* Spelskärmen */
+.play { height: 100dvh; gap: var(--s3); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.top p { min-width: 0; font-weight: 600; }
+.time { min-width: 5.5rem; padding: 0 var(--s2); border-radius: var(--radius); font-size: 3rem; line-height: 1.3; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.time.low { background: var(--accent); color: var(--on-accent); }
+.slip {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--slip-bg);
+  color: var(--slip-text);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Ordet ligger i övre halvan så att tummen inte täcker det. */
+.word { position: absolute; inset: 0 0 45%; display: grid; place-content: center; gap: var(--s1); padding: var(--s3); }
+.word strong { font-size: min(4.25rem, calc(88cqi / (var(--n, 8) * .74))); line-height: 1.08; font-weight: 800; letter-spacing: -.02em; }
+.word span { color: var(--slip-muted); }
+.flap { position: absolute; inset: 0; display: grid; place-content: end center; gap: var(--s1); padding: var(--s5) var(--s3); background: var(--accent); color: var(--on-accent); font-size: 1.75rem; line-height: 1.15; font-weight: 800; transition: transform .16s var(--ease); }
+.flap small { font-size: 1.0625rem; font-weight: 500; }
+.slip.open .flap { transform: translateY(-100%); }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.answers .btn { min-height: 4.5rem; font-size: 1.1875rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  main.enter > * { animation: enter .3s var(--ease) both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+}
+@media (prefers-reduced-motion: reduce) { .btn, .flap { transition: none; } }
+</style>
+</head>
+<body>
+<main></main>
+<noscript>Spelet behöver JavaScript.</noscript>
+
+<script id="logic">
+const WORDS = Object.fromEntries(Object.entries({
+  'Djur': 'Pingvin|Elefant|Giraff|Känguru|Krokodil|Orm|Apa|Lejon|Katt|Hund|Häst|Ko|Gris|Kyckling|Anka|Uggla|Örn|Flamingo|Struts|Påfågel|Haj|Val|Delfin|Bläckfisk|Krabba|Sköldpadda|Groda|Kanin|Igelkott|Ekorre|Björn|Varg|Räv|Älg|Ren|Kamel|Noshörning|Fladdermus|Spindel|Mygga',
+  'Filmer & serier': 'Titanic|Lejonkungen|Harry Potter|Frost|Spider-Man|Batman|Star Wars|Jurassic Park|Hajen|King Kong|Shrek|Hitta Nemo|Ratatouille|Toy Story|Matrix|Rocky|James Bond|Indiana Jones|Pirates of the Caribbean|Sagan om ringen|Ensam hemma|Grinchen|E.T.|Ghostbusters|Avatar|Barbie|Top Gun|Forrest Gump|Mamma Mia|Dirty Dancing|Vänner|Game of Thrones|Stranger Things|Squid Game|Breaking Bad|The Walking Dead|Bron|Solsidan|Sällskapsresan|Pippi Långstrump',
+  'Yrken': 'Brandman|Polis|Läkare|Tandläkare|Frisör|Kock|Bagare|Servitör|Bonde|Fiskare|Pilot|Busschaufför|Astronaut|Clown|Trollkarl|Dirigent|Målare|Snickare|Rörmokare|Elektriker|Murare|Städare|Lärare|Domare|Fotograf|Journalist|Programmerare|Sekreterare|Kassör|Vakt|Soldat|Detektiv|Skådespelare|Balettdansös|Brevbärare|Sopgubbe|Veterinär|Barnmorska|Massör|Lokförare',
+  'Sport': 'Fotboll|Ishockey|Innebandy|Handboll|Basket|Volleyboll|Tennis|Bordtennis|Badminton|Golf|Bowling|Dart|Biljard|Curling|Simning|Simhopp|Konstsim|Rodd|Surfing|Segling|Längdskidor|Slalom|Backhoppning|Skidskytte|Snowboard|Konståkning|Boxning|Brottning|Karate|Fäktning|Bågskytte|Höjdhopp|Stavhopp|Spjutkastning|Kulstötning|Häcklöpning|Maraton|Tyngdlyftning|Ridning|Dragkamp',
+  'Vardagssaker': 'Tandborste|Dammsugare|Paraply|Hårtork|Tvättmaskin|Brödrost|Mikrovågsugn|Korkskruv|Stekpanna|Potatisskalare|Vattenkanna|Strykjärn|Symaskin|Hammare|Skruvmejsel|Borrmaskin|Såg|Stege|Gräsklippare|Spade|Kratta|Hängmatta|Cykel|Resväska|Ryggsäck|Glasögon|Kontaktlinser|Rakhyvel|Läppstift|Nagellack|Toalettpapper|Dusch|Hiss|Rulltrappa|Dörrklocka|Väckarklocka|Fjärrkontroll|Gitarr|Piano|Snöskyffel',
+  'Kända personer': 'Zlatan Ibrahimović|Michael Jackson|Elvis Presley|Freddie Mercury|Madonna|Beyoncé|Lady Gaga|Taylor Swift|Elton John|Eminem|Avicii|Björn Borg|Usain Bolt|Muhammad Ali|Cristiano Ronaldo|Lionel Messi|Serena Williams|Charlie Chaplin|Marilyn Monroe|Arnold Schwarzenegger|Sylvester Stallone|Jackie Chan|Bruce Lee|Johnny Depp|Mr. Bean|Gordon Ramsay|Oprah Winfrey|Albert Einstein|Leonardo da Vinci|Picasso|Mozart|Beethoven|Napoleon|Julius Caesar|Kleopatra|Kung Carl Gustaf|Greta Thunberg|Astrid Lindgren|Donald Trump|Steve Jobs'
+}).map(([category, words]) => [category, words.split('|')]));
+
+const newState = () => ({
+  phase: 'setup',
+  draft: [{ name: 'Lag 1', players: '' }, { name: 'Lag 2', players: '' }],
+  cats: Object.keys(WORDS), secs: 60,
+  teams: [], turn: 0, ending: false, used: [], log: []
+});
+
+// Returnerar ett felmeddelande, eller null när spelet har startat.
+function newGame(s) {
+  const teams = s.draft.map((d, i) => ({
+    name: d.name.trim() || 'Lag ' + (i + 1),
+    players: d.players.split(/[\n,]/).map(n => n.trim()).filter(Boolean).map(name => ({ name, pts: 0, turns: 0 }))
+  }));
+  const small = teams.find(t => t.players.length < 2);
+  if (small) return small.name + ' behöver minst två spelare: en som mimar och en som gissar.';
+  if (!s.cats.length) return 'Välj minst en kategori.';
+  Object.assign(s, { teams, turn: 0, ending: false, log: [], phase: 'ready' });
+  return null;
+}
+
+function current(s) {
+  const team = s.teams[s.turn % s.teams.length];
+  return { team, player: team.players[Math.floor(s.turn / s.teams.length) % team.players.length] };
+}
+
+function draw(s) {
+  const all = s.cats.flatMap(c => WORDS[c].map(w => ({ w, c })));
+  let pool = all.filter(x => !s.used.includes(x.w));
+  if (!pool.length) { // Alla ord använda: börja om, men inte med ordet som nyss visades.
+    const last = s.used.at(-1);
+    s.used = s.used.filter(w => !all.some(x => x.w === w));
+    pool = all.filter(x => x.w !== last);
+  }
+  s.word = pool[Math.floor(Math.random() * pool.length)];
+  s.used.push(s.word.w);
+  s.seen = false;
+}
+
+function startTurn(s, now) {
+  Object.assign(s, { phase: 'play', log: [], endsAt: now + s.secs * 1000 });
+  draw(s);
+}
+
+function answer(s, ok) {
+  if (!s.seen) return; // Stoppar dubbeltryck: ett ord som ingen sett kan inte ge poäng.
+  s.log.push({ w: s.word.w, ok });
+  draw(s);
+}
+
+function endTurn(s) {
+  if (s.seen) s.log.push({ w: s.word.w, ok: false });
+  else s.used.pop(); // Osett ord går tillbaka i högen.
+  s.phase = 'review';
+}
+
+const logPts = s => s.log.filter(x => x.ok).length;
+const roundDone = s => s.turn % s.teams.length === 0;
+
+function saveTurn(s) {
+  const { player } = current(s);
+  player.pts += logPts(s);
+  player.turns++;
+  s.turn++;
+  s.log = [];
+  s.phase = s.ending && roundDone(s) ? 'final' : 'ready';
+}
+
+function toggleEnd(s) {
+  s.ending = !s.ending;
+  if (s.ending && roundDone(s)) s.phase = 'final';
+}
+
+const teamPts = t => t.players.reduce((sum, p) => sum + p.pts, 0);
+const rankTeams = s => s.teams.map(t => ({ name: t.name, pts: teamPts(t) })).sort((a, b) => b.pts - a.pts);
+// Snitt per tur, eftersom spelare i små lag hinner mima fler gånger.
+const rankPlayers = s => s.teams
+  .flatMap(t => t.players.map(p => ({ ...p, team: t.name, avg: p.pts / p.turns })))
+  .filter(p => p.turns)
+  .sort((a, b) => b.avg - a.avg || b.pts - a.pts);
+</script>
+
+<script>
+const KEY = 'charader-1';
+const main = document.querySelector('main');
+const $ = sel => main.querySelector(sel);
+const esc = str => String(str).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+let S = newState();
+try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+let held = null;    // pointerId, eller 'key', medan ordet hålls framme
+let lockUntil = 0;  // spärrar tryck precis när tiden tar slut
+let audio, wakeLock, ticker;
+
+const teamRows = () => {
+  const teams = rankTeams(S);
+  return `<ol class="rows">${teams.map(t => `<li class="row ${t.pts && t.pts === teams[0].pts ? 'first' : ''}"><span>${esc(t.name)}</span><b>${t.pts} p</b></li>`).join('')}</ol>`;
+};
+
+const screens = {
+  setup: () => `
+    <header class="stack"><h1 tabindex="-1">Charader</h1><p class="muted">Dela upp er i lag och turas om att mima. Ni behöver bara en mobil.</p></header>
+    ${S.draft.map((t, i) => `
+      <section class="team" aria-label="Lag ${i + 1}">
+        <label class="field">Lagnamn<input data-draft="${i}" data-key="name" value="${esc(t.name)}" maxlength="24" autocomplete="off"></label>
+        <label class="field">Spelare, en per rad<textarea data-draft="${i}" data-key="players" rows="3" autocapitalize="words" autocomplete="off" spellcheck="false">\n${esc(t.players)}</textarea></label>
+        ${S.draft.length > 2 ? `<button class="link" data-do="removeTeam" data-i="${i}">Ta bort laget</button>` : ''}
+      </section>`).join('')}
+    <button class="btn outline" data-do="addTeam">Lägg till lag</button>
+    <fieldset><legend>Kategorier</legend><div class="choices">
+      ${Object.keys(WORDS).map(c => `<label class="choice"><input type="checkbox" name="cat" value="${esc(c)}" ${S.cats.includes(c) ? 'checked' : ''}><span>${esc(c)}</span></label>`).join('')}
+    </div></fieldset>
+    <fieldset><legend>Tid per tur</legend><div class="choices">
+      ${[30, 60, 90].map(n => `<label class="choice"><input type="radio" name="secs" value="${n}" ${S.secs === n ? 'checked' : ''}><span>${n} sek</span></label>`).join('')}
+    </div></fieldset>
+    <p class="error" role="alert"></p>
+    <button class="btn accent" data-do="newGame">Starta spelet</button>`,
+
+  ready: () => {
+    const { team, player } = current(S);
+    const left = S.teams.length - S.turn % S.teams.length;
+    return `
+    <header class="stack"><h1 tabindex="-1">${esc(player.name)}, din tur att mima!</h1><p class="muted">${esc(team.name)} gissar. Håll in lappen för att se ordet. När du släpper göms det igen.</p></header>
+    <button class="btn accent" data-do="startTurn">Starta ${S.secs} sekunder</button>
+    ${S.turn ? `<section class="stack"><h2>Ställning</h2>${teamRows()}</section>` : ''}
+    <div class="stack push">
+      ${S.ending ? `<p>Sista rundan: ${left} ${left === 1 ? 'tur' : 'turer'} kvar, så att alla lag får lika många.</p>` : ''}
+      ${S.turn ? `<button class="link" data-do="toggleEnd">${S.ending ? 'Fortsätt spela ändå' : 'Avsluta spelet'}</button>` : '<button class="link" data-do="editTeams">Ändra lag</button>'}
+    </div>`;
+  },
+
+  play: () => {
+    const { team, player } = current(S);
+    return `
+    <div class="top"><p>${esc(player.name)} mimar<br><span class="muted">${esc(team.name)}</span></p><div class="time" role="timer"></div></div>
+    <button class="slip" aria-label="Håll in för att se ordet">
+      <span class="word"><strong></strong><span></span></span>
+      <span class="flap">Håll in för att se ordet<small>Släpp så göms det</small></span>
+    </button>
+    <div class="answers"><button class="btn outline" data-do="skip">Hoppa över</button><button class="btn solid" data-do="correct">Rätt</button></div>`;
+  },
+
+  review: () => `
+    <header class="stack"><h1 tabindex="-1">Tiden är ute!</h1><p>${esc(current(S).player.name)} får ${logPts(S)} poäng.</p>${S.log.length ? '<p class="muted">Blev något fel? Tryck på ordet för att ändra.</p>' : ''}</header>
+    <div class="rows">${S.log.map((x, i) => `<button class="row" data-do="fix" data-i="${i}" aria-pressed="${x.ok}"><span>${esc(x.w)}</span><b>${x.ok ? 'Rätt' : 'Missat'}</b></button>`).join('') || '<p class="muted">Inga ord hanns med den här gången.</p>'}</div>
+    <button class="btn accent push" data-do="saveTurn">Spara poängen</button>`,
+
+  final: () => {
+    const teams = rankTeams(S);
+    const best = teams.filter(t => t.pts === teams[0].pts).map(t => t.name);
+    const players = rankPlayers(S);
+    return `
+    <header><h1 tabindex="-1">${esc(best.length > 1 ? 'Oavgjort mellan ' + best.slice(0, -1).join(', ') + ' och ' + best.at(-1) : best[0] + ' vann!')}</h1></header>
+    <section class="stack"><h2>Lagen</h2>${teamRows()}</section>
+    <section class="stack"><h2>Bästa mimarna</h2><p class="muted">Sorterat på poäng i snitt per tur.</p>
+      <ol class="rows">${players.map(p => `<li class="row ${p.pts && p.avg === players[0].avg ? 'first' : ''}"><span>${esc(p.name)}<small>${esc(p.team)}, ${p.pts} p på ${p.turns} ${p.turns === 1 ? 'tur' : 'turer'}</small></span><b>${p.avg.toLocaleString('sv-SE', { maximumFractionDigits: 1 })}</b></li>`).join('')}</ol>
+    </section>
+    <div class="stack push">
+      <button class="btn accent" data-do="newGame">Spela igen från noll</button>
+      <button class="btn outline" data-do="resume">Fortsätt det här spelet</button>
+      <button class="link" data-do="editTeams">Ändra lag</button>
+    </div>`;
+  }
+};
+
+function render(moved = true) {
+  held = null;
+  clearInterval(ticker);
+  main.className = S.phase + (moved ? ' enter' : '');
+  main.innerHTML = screens[S.phase]();
+  if (moved) { scrollTo(0, 0); $('h1')?.focus({ preventScroll: true }); }
+  if (S.phase === 'play') { paintWord(); tick(); if (S.phase === 'play') ticker = setInterval(tick, 200); }
+  save();
+}
+
+// Ordet finns bara på sidan medan någon håller in lappen.
+function paintWord() {
+  const show = held !== null;
+  if (show && !S.seen) { S.seen = true; save(); }
+  $('.slip').classList.toggle('open', show);
+  $('.word strong').textContent = show ? S.word.w : '';
+  $('.word span').textContent = show ? S.word.c : '';
+  $('.word').style.setProperty('--n', Math.max(5, ...S.word.w.split(/[ -]/).map(x => x.length)));
+  main.querySelectorAll('.answers button').forEach(b => b.disabled = !S.seen);
+}
+
+function release(id) {
+  if (held === null || (id !== undefined && id !== held)) return;
+  held = null;
+  if (S.phase === 'play') paintWord();
+}
+
+function tick() {
+  const left = Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000));
+  if (left) {
+    $('.time').textContent = left;
+    $('.time').classList.toggle('low', left <= 10);
+    return;
+  }
+  endTurn(S);
+  beep();
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  lockUntil = Date.now() + 700;
+  render();
+}
+
+function beep() {
+  if (audio?.state !== 'running') return;
+  [0, .25, .5].forEach((at, i) => {
+    const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + at;
+    osc.type = 'square';
+    osc.frequency.value = i === 2 ? 440 : 660;
+    gain.gain.setValueAtTime(.25, t);
+    gain.gain.exponentialRampToValueAtTime(.001, t + (i === 2 ? .7 : .2));
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + .7);
+  });
+}
+
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch {} // Saknas stöd kan skärmen släckas, spelet fungerar ändå.
+}
+
+const actions = {
+  addTeam() { S.draft.push({ name: 'Lag ' + (S.draft.length + 1), players: '' }); render(false); [...main.querySelectorAll('textarea')].at(-1).focus(); },
+  removeTeam(i) { S.draft.splice(i, 1); render(false); },
+  newGame() { const error = newGame(S); if (error) $('.error').textContent = error; else render(); },
+  editTeams() { S.phase = 'setup'; render(); },
+  startTurn() {
+    try { audio ??= new AudioContext(); audio.resume(); } catch {} // Ljud får bara startas av ett tryck.
+    keepAwake();
+    startTurn(S, Date.now());
+    render();
+  },
+  correct() { answer(S, true); paintWord(); save(); },
+  skip() { answer(S, false); paintWord(); save(); },
+  fix(i) { S.log[i].ok = !S.log[i].ok; render(false); main.querySelectorAll('.row')[i].focus(); },
+  saveTurn() { saveTurn(S); render(); },
+  toggleEnd() { toggleEnd(S); render(S.phase === 'final'); },
+  resume() { S.ending = false; S.phase = 'ready'; render(); }
+};
+
+main.addEventListener('click', e => {
+  const btn = e.target.closest('[data-do]');
+  if (btn && Date.now() > lockUntil) actions[btn.dataset.do](Number(btn.dataset.i));
+});
+main.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.draft) S.draft[el.dataset.draft][el.dataset.key] = el.value;
+  else if (el.name === 'secs') S.secs = Number(el.value);
+  else if (el.name === 'cat') S.cats = [...main.querySelectorAll('[name=cat]:checked')].map(x => x.value);
+  save();
+});
+
+main.addEventListener('pointerdown', e => {
+  const slip = e.target.closest('.slip');
+  if (!slip || held !== null || e.button) return;
+  slip.setPointerCapture(e.pointerId);
+  held = e.pointerId;
+  paintWord();
+});
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, e => release(e.pointerId));
+main.addEventListener('keydown', e => {
+  if (!e.target.closest('.slip') || !['Enter', ' '].includes(e.key)) return;
+  e.preventDefault();
+  if (held === null) { held = 'key'; paintWord(); }
+});
+document.addEventListener('keyup', () => release('key'));
+// Långtryck ska visa ordet, inte telefonens egen meny eller förstoringsglas.
+main.addEventListener('contextmenu', e => { if (e.target.closest('.slip')) e.preventDefault(); });
+main.addEventListener('touchstart', e => { if (e.target.closest('.slip')) e.preventDefault(); }, { passive: false });
+addEventListener('blur', () => release());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) release();
+  else if (S.phase === 'play') keepAwake();
+});
+
+render();
+</script>
+</body>
+</html>
