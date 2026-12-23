@@ -23,6 +23,7 @@
   --mist-50: #FAFCFB;
   --sun-400: #FFC93C;
   --leaf-400: #4CC588;
+  --red-500: #E5483B;
   --red-700: #A8281C;
   --red-200: #FFB9AE;
   --s1: .5rem; --s2: .75rem; --s3: 1rem; --s4: 1.5rem; --s5: 2.5rem;
@@ -46,6 +47,7 @@
   --slip-bg: var(--mist-50);
   --slip-text: var(--pine-950);
   --slip-muted: var(--pine-600);
+  --snow: var(--mist-300);
   --board-right: var(--leaf-400);
   --board-skip: var(--pine-900);
   --board-skip-text: var(--mist-100);
@@ -84,6 +86,31 @@ p { overflow-wrap: anywhere; }
 .error:empty { display: none; }
 .stack { display: grid; gap: var(--s2); }
 .push { margin-top: auto; }
+
+/* Juldekorationer. Ta bort det här blocket och .jul i body efter jul. */
+.jul { position: absolute; inset: env(safe-area-inset-top) 0 auto; height: 30px; pointer-events: none; }
+.jul i { position: absolute; inset: 0; background: 50% 0 / 96px 40px repeat-x; }
+.jul .wire { background-image: radial-gradient(48px 16px at 50% 0, transparent 91%, var(--line) 94% 99%, transparent 100%); }
+.jul .bulbs { background-image: radial-gradient(circle at 48px 20px, var(--sun-400) 5px, transparent 5.5px); }
+.jul .bulbs + .bulbs { background-image: radial-gradient(circle at 14px 15px, var(--red-500) 5px, transparent 5.5px), radial-gradient(circle at 82px 15px, var(--leaf-400) 5px, transparent 5.5px); }
+.jul .snow {
+  position: fixed;
+  z-index: -1;
+  inset: -240px 0 0;
+  opacity: .5;
+  background-size: 180px 240px;
+  background-repeat: repeat;
+  background-image:
+    radial-gradient(circle at 30px 40px, var(--snow) 2.5px, transparent 3px),
+    radial-gradient(circle at 120px 95px, var(--snow) 2px, transparent 2.5px),
+    radial-gradient(circle at 70px 170px, var(--snow) 3px, transparent 3.5px),
+    radial-gradient(circle at 160px 215px, var(--snow) 1.5px, transparent 2px),
+    radial-gradient(circle at 95px 20px, var(--snow) 1.5px, transparent 2px),
+    radial-gradient(circle at 12px 125px, var(--snow) 2px, transparent 2.5px),
+    radial-gradient(circle at 172px 60px, var(--snow) 2.5px, transparent 3px);
+}
+.jul:has(~ main.play) { display: none; }
+main:not(.play) { padding-top: calc(env(safe-area-inset-top) + 3rem); }
 
 /* Knappar */
 button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
@@ -223,12 +250,18 @@ form input { min-height: var(--btn-height); }
 
 @media (prefers-reduced-motion: no-preference) {
   main.enter > :not(.board) { animation: enter .3s var(--ease) both; }
+  .jul .bulbs { animation: twinkle 3s ease-in-out infinite alternate; }
+  .jul .bulbs + .bulbs { animation-delay: -3s; }
+  .jul .snow { animation: snow 16s linear infinite; }
+  @keyframes twinkle { from { opacity: .4; } }
+  @keyframes snow { to { transform: translateY(240px); } }
   @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 }
 @media (prefers-reduced-motion: reduce) { .btn, .flap, .game { transition: none; } }
 </style>
 </head>
 <body>
+<div class="jul" aria-hidden="true"><i class="wire"></i><i class="bulbs"></i><i class="bulbs"></i><i class="snow"></i></div>
 <main></main>
 <noscript>Spelet behöver JavaScript.</noscript>
 
