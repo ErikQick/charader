@@ -139,7 +139,7 @@ fieldset > legend { margin-bottom: var(--s2); }
 /* Spelskärmen */
 .play { height: 100dvh; gap: var(--s3); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
-.top p { min-width: 0; font-weight: 600; }
+.top p { flex: 1; min-width: 0; font-weight: 600; }
 .time { min-width: 5.5rem; padding: 0 var(--s2); border-radius: var(--radius); font-size: 3rem; line-height: 1.3; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 .time.low { background: var(--accent); color: var(--on-accent); }
 .slip {
@@ -262,6 +262,12 @@ function toggleEnd(s) {
   if (s.ending && roundDone(s)) s.phase = 'final';
 }
 
+// Avbryter direkt. En påbörjad tur räknas inte, och spelaren får göra om den om spelet fortsätter.
+function abort(s) {
+  if (s.phase === 'play' && !s.seen) s.used.pop();
+  Object.assign(s, { log: [], ending: false, phase: s.turn ? 'final' : 'setup' });
+}
+
 const teamPts = t => t.players.reduce((sum, p) => sum + p.pts, 0);
 const rankTeams = s => s.teams.map(t => ({ name: t.name, pts: teamPts(t) })).sort((a, b) => b.pts - a.pts);
 // Snitt per tur, eftersom spelare i små lag hinner mima fler gånger.
@@ -318,14 +324,14 @@ const screens = {
     ${S.turn ? `<section class="stack"><h2>Ställning</h2>${teamRows()}</section>` : ''}
     <div class="stack push">
       ${S.ending ? `<p>Sista rundan: ${left} ${left === 1 ? 'tur' : 'turer'} kvar, så att alla lag får lika många.</p>` : ''}
-      ${S.turn ? `<button class="link" data-do="toggleEnd">${S.ending ? 'Fortsätt spela ändå' : 'Avsluta spelet'}</button>` : '<button class="link" data-do="editTeams">Ändra lag</button>'}
+      ${S.turn ? `<button class="link" data-do="toggleEnd">${S.ending ? 'Fortsätt spela ändå' : 'Avsluta spelet'}</button>${S.ending ? '<button class="link" data-do="abort">Avsluta direkt</button>' : ''}` : '<button class="link" data-do="editTeams">Ändra lag</button>'}
     </div>`;
   },
 
   play: () => {
     const { team, player } = current(S);
     return `
-    <div class="top"><p>${esc(player.name)} mimar<br><span class="muted">${esc(team.name)}</span></p><div class="time" role="timer"></div></div>
+    <div class="top"><p>${esc(player.name)} mimar<br><span class="muted">${esc(team.name)}</span></p><button class="link" data-do="abort">Avbryt</button><div class="time" role="timer"></div></div>
     <button class="slip" aria-label="Håll in för att se ordet">
       <span class="word"><strong></strong><span></span></span>
       <span class="flap">Håll in för att se ordet<small>Släpp så göms det</small></span>
@@ -386,30 +392,34 @@ function release(id) {
 function tick() {
   const left = Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000));
   if (left) {
+    if ($('.time').textContent === String(left)) return;
     $('.time').textContent = left;
+    if (left <= 10) tone(880, 0, .08);
     $('.time').classList.toggle('low', left <= 10);
     return;
   }
   endTurn(S);
-  beep();
-  wakeLock?.release().catch(() => {});
-  wakeLock = null;
+  [660, 660, 440].forEach((freq, i) => tone(freq, i * .25, i === 2 ? .7 : .2));
+  sleepOk();
   lockUntil = Date.now() + 700;
   render();
 }
 
-function beep() {
+function tone(freq, delay, length) {
   if (audio?.state !== 'running') return;
-  [0, .25, .5].forEach((at, i) => {
-    const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + at;
-    osc.type = 'square';
-    osc.frequency.value = i === 2 ? 440 : 660;
-    gain.gain.setValueAtTime(.25, t);
-    gain.gain.exponentialRampToValueAtTime(.001, t + (i === 2 ? .7 : .2));
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + .7);
-  });
+  const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + delay;
+  osc.type = 'square';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(.25, t);
+  gain.gain.exponentialRampToValueAtTime(.001, t + length);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + length);
+}
+
+function sleepOk() {
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
 }
 
 async function keepAwake() {
@@ -431,6 +441,12 @@ const actions = {
   skip() { answer(S, false); paintWord(); save(); },
   fix(i) { S.log[i].ok = !S.log[i].ok; render(false); main.querySelectorAll('.row')[i].focus(); },
   saveTurn() { saveTurn(S); render(); },
+  abort() {
+    if (S.phase === 'play' && !confirm('Avbryta spelet? Den här turen räknas inte.')) return;
+    abort(S);
+    sleepOk();
+    render();
+  },
   toggleEnd() { toggleEnd(S); render(S.phase === 'final'); },
   resume() { S.ending = false; S.phase = 'ready'; render(); }
 };

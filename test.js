@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8');
 const logic = html.match(/<script id="logic">([\s\S]*?)<\/script>/)[1];
-const g = new Function(logic + '; return { WORDS, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, rankTeams, rankPlayers };')();
+const g = new Function(logic + '; return { WORDS, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, rankTeams, rankPlayers };')();
 
 const all = Object.values(g.WORDS).flat();
 assert.equal(new Set(all).size, all.length, 'dubblett i ordlistan');
@@ -52,6 +52,22 @@ g.toggleEnd(s);
 assert.equal(s.phase, 'ready');
 play(1);
 assert.equal(s.phase, 'final');
+
+// Avbryt mitt i en tur: poängen från tidigare turer finns kvar, den påbörjade räknas inte
+const [turn, ranking, usedBefore] = [s.turn, g.rankTeams(s), s.used.length];
+g.startTurn(s, 0);
+s.seen = true;
+g.answer(s, true);
+g.abort(s);
+assert.equal(s.phase, 'final');
+assert.equal(s.turn, turn);
+assert.deepEqual(g.rankTeams(s), ranking);
+assert.equal(s.used.length, usedBefore + 1); // det sedda ordet är förbrukat, det osedda inte
+const fresh = { ...g.newState(), draft: s.draft };
+g.newGame(fresh);
+g.startTurn(fresh, 0);
+g.abort(fresh);
+assert.equal(fresh.phase, 'setup');
 
 // Inga upprepningar förrän alla ord i kategorin är använda, och aldrig samma ord två gånger i rad
 s.used = [];
