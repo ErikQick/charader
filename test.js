@@ -2,11 +2,12 @@
 const assert = require('node:assert');
 const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8');
 const logic = html.match(/<script id="logic">([\s\S]*?)<\/script>/)[1];
-const g = new Function(logic + '; return { WORDS, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, rankTeams, rankPlayers };')();
+const g = new Function(logic + '; return { WORDS, QUESTIONS, SONGS, PROMPTS, VIRUS, GAMES, nextSong, ask, newDeck, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, facingUp, rankTeams, rankPlayers };')();
 
 const all = Object.values(g.WORDS).flat();
 assert.equal(new Set(all).size, all.length, 'dubblett i ordlistan');
 assert(all.every(w => w && w === w.trim()));
+for (const [c, words] of Object.entries(g.WORDS)) assert(words.length >= 80, c + ' har bara ' + words.length);
 assert(!/[\u2013\u2014]/.test(html), 'långt tankstreck i sidan');
 
 // Validering
@@ -73,9 +74,105 @@ assert.equal(fresh.phase, 'setup');
 s.used = [];
 g.startTurn(s, 0);
 const seen = [];
-for (let i = 0; i < 80; i++) { seen.push(s.word.w); s.seen = true; g.answer(s, true); }
-assert.equal(new Set(seen.slice(0, 40)).size, 40);
-assert.equal(new Set(seen.slice(40)).size, 40);
+const size = g.WORDS.Djur.length;
+for (let i = 0; i < size * 2; i++) { seen.push(s.word.w); s.seen = true; g.answer(s, true); }
+assert.equal(new Set(seen.slice(0, size)).size, size);
+assert.equal(new Set(seen.slice(size)).size, size);
 assert(seen.every((w, i) => w !== seen[i + 1]));
+
+// Tre varv: samma lappar i alla varv, missade kommer tillbaka, den som tömmer högen får spela vidare
+const v = { ...g.newState(), game: 'varv', count: 20, draft: s.draft };
+const reply = ok => { v.seen = true; g.answer(v, ok); };
+const clear = () => { while (v.pile.length) reply(true); };
+g.newGame(v);
+const slips = v.words.map(x => x.w).sort();
+assert.equal(new Set(slips).size, 20);
+g.startTurn(v, 0);
+const skipped = v.word.w;
+reply(false);
+assert.equal(v.pile.at(-1).w, skipped); // överhoppad lapp hamnar sist
+reply(true);
+reply(true);
+g.endTurn(v, 60000);
+assert.equal(v.left, 0);
+v.log[2].ok = false; // rättning i listan: lappen ska tillbaka
+g.saveTurn(v);
+assert.equal(v.pile.length, 19);
+assert.equal(v.turn, 1);
+assert.equal(v.carry, 0);
+
+// Avbruten tur lägger tillbaka lapparna
+g.startTurn(v, 0);
+reply(true);
+g.abort(v);
+assert.equal(v.phase, 'final');
+assert.equal(v.pile.length, 19);
+v.phase = 'ready';
+
+// Cia tömmer högen med 40 sekunder kvar och fortsätter i varv två
+g.startTurn(v, 0);
+clear();
+g.endTurn(v, 20000);
+g.saveTurn(v);
+assert.deepEqual([v.round, v.turn, v.carry, v.pile.length], [1, 1, 40000, 20]);
+assert.deepEqual(v.pile.map(x => x.w).sort(), slips);
+g.startTurn(v, 0);
+assert.equal(v.endsAt, 40000);
+clear();
+g.endTurn(v, 38000); // under fem sekunder kvar: nästa lag tar över
+g.saveTurn(v);
+assert.deepEqual([v.round, v.turn, v.carry], [2, 2, 0]);
+assert.deepEqual(v.teams[1].players[0], { name: 'Cia', pts: 39, turns: 1 }); // två delar, men en tur
+g.startTurn(v, 0);
+clear();
+g.endTurn(v, 1000);
+g.saveTurn(v);
+assert.equal(v.phase, 'final');
+assert.equal(g.rankTeams(v).reduce((sum, x) => sum + x.pts, 0), 60); // 20 lappar, tre varv
+
+// Heads Up: nedräkningen ligger före speltiden
+const h = { ...g.newState(), game: 'headsup', draft: s.draft };
+g.newGame(h);
+g.startTurn(h, 0);
+assert.equal(h.endsAt, 65000);
+
+// Lutning, liggande åt båda hållen och stående: rakt fram är nära 0, taket 1, golvet -1
+for (const [beta, gamma, want] of [[90, 0, 0], [0, 90, 0], [0, -90, 0], [0, 0, 1], [180, 0, -1], [0, 30, .87], [180, -30, -.87]])
+  assert(Math.abs(g.facingUp(beta, gamma) - want) < .01, [beta, gamma].join());
+
+// Listorna
+assert.equal(g.QUESTIONS.length, 224);
+for (const list of [g.PROMPTS, g.VIRUS, ...Object.values(g.SONGS).map(l => l.map(x => x.w))]) {
+  assert(list.every(x => x && x === x.trim()));
+  assert.equal(new Set(list).size, list.length);
+}
+assert(Object.values(g.SONGS).flat().every(x => x.w && x.artist));
+assert(g.VIRUS.every(v => v.split('|').length === 2));
+assert(Object.values(g.GAMES).every(x => x.rules.length && x.about));
+
+// 200 frågor
+const f = g.newState();
+assert.deepEqual([0, 225, 1.5, NaN, 224, 1, 224].map(n => g.ask(f, n)), ['ogiltig', 'ogiltig', 'ogiltig', 'ogiltig', 'ny', 'ny', 'tagen']);
+assert.equal(f.last, 1);
+
+// Sjung vidare: lagen turas om, rätt språk, ingen låt två gånger
+const l = { ...g.newState(), lang: 'Svenska' };
+const sung = g.SONGS.Svenska.map(() => { g.nextSong(l); return [l.song.w, l.singer]; });
+assert.equal(new Set(sung.map(x => x[0])).size, g.SONGS.Svenska.length);
+assert(sung.every(([w, singer], i) => singer === i % 2 && g.SONGS.Svenska.some(x => x.w === w)));
+
+// Picolo
+const p = g.newState();
+assert.match(g.newDeck(p), /minst två namn/);
+for (let i = 0; i < 300; i++) {
+  p.names = i % 2 ? 'Anna\nBo' : 'Anna\nBo\nCia\nDan\nEva';
+  assert.equal(g.newDeck(p), null);
+  assert.equal(p.deck.length, 34);
+  assert(p.deck.every(c => c.text && !/[{}|]|undefined/.test(c.text)));
+  // Varje regel börjar innan den slutar, och alla tar slut
+  let active = 0;
+  for (const c of p.deck) { if (c.kind === 'Regel') active++; if (c.kind === 'Regeln är slut') active--; assert(active >= 0); }
+  assert.equal(active, 0);
+}
 
 console.log('Alla tester OK,', all.length, 'ord');

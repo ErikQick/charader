@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#EAF2EE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1F19" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Charader">
+<meta name="apple-mobile-web-app-title" content="Partyspel">
 <link rel="icon" href="data:,">
-<title>Charader</title>
+<title>Partyspel</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -22,6 +22,7 @@
   --mist-100: #EAF2EE;
   --mist-50: #FAFCFB;
   --sun-400: #FFC93C;
+  --leaf-400: #4CC588;
   --red-700: #A8281C;
   --red-200: #FFB9AE;
   --s1: .5rem; --s2: .75rem; --s3: 1rem; --s4: 1.5rem; --s5: 2.5rem;
@@ -45,6 +46,9 @@
   --slip-bg: var(--mist-50);
   --slip-text: var(--pine-950);
   --slip-muted: var(--pine-600);
+  --board-right: var(--leaf-400);
+  --board-skip: var(--pine-900);
+  --board-skip-text: var(--mist-100);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -136,6 +140,54 @@ fieldset > legend { margin-bottom: var(--s2); }
 .row[aria-pressed] b { font-size: 1.0625rem; }
 .row[aria-pressed="true"] { background: var(--btn-solid-bg); color: var(--btn-solid-text); }
 
+/* Hubben: tre lappar */
+.game { padding: var(--s4) var(--s3); border: 0; border-radius: var(--radius); background: var(--slip-bg); color: var(--slip-text); text-align: left; transition: transform .12s var(--ease); }
+.game:nth-child(odd) { rotate: -1deg; }
+.game:nth-child(even) { rotate: 1deg; }
+.game:active { transform: scale(.97); }
+.game strong { display: block; font-size: 1.75rem; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
+.game span { color: var(--slip-muted); }
+
+/* Förklaringar och kort */
+.rules ul { padding-left: 1.25rem; display: grid; gap: var(--s1); }
+.sheet { flex: 1; display: grid; align-content: center; gap: var(--s2); padding: var(--s4); border-radius: var(--radius); background: var(--slip-bg); color: var(--slip-text); }
+.sheet p { color: var(--slip-muted); }
+.sheet .text { color: inherit; font-size: 1.625rem; line-height: 1.25; font-weight: 700; }
+.sheet h2 { font-size: 1.0625rem; }
+.sheet a { color: inherit; min-height: 2.75rem; display: inline-flex; align-items: center; justify-self: start; }
+.sheet.uppdrag { background: var(--accent); color: var(--on-accent); }
+.sheet.regel { background: var(--board-right); }
+.sheet.uppdrag p, .sheet.regel p { color: inherit; }
+main > .link { align-self: start; }
+form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: var(--s1); }
+form input { min-height: var(--btn-height); }
+
+/* Heads Up: alltid liggande, även när mobilens rotation är låst */
+.board {
+  position: fixed;
+  inset: 0;
+  container-type: size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s1);
+  padding: var(--s3) var(--s5);
+  background: var(--accent);
+  color: var(--on-accent);
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (orientation: portrait) {
+  .board { inset: 50% auto auto 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); }
+}
+.board.right { background: var(--board-right); }
+.board.skip { background: var(--board-skip); color: var(--board-skip-text); }
+.board .link { color: inherit; }
+.board .time { padding: 0; background: none; color: inherit; line-height: 1; }
+.board .big { display: grid; place-content: center; overflow: hidden; text-align: center; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.board .answers { width: min(100%, 24rem); justify-self: center; }
+.board .answers .btn { min-height: var(--btn-height); border-color: currentColor; background: none; }
+.board .answers.hidden { visibility: hidden; }
+
 /* Spelskärmen */
 .play { height: 100dvh; gap: var(--s3); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
@@ -170,10 +222,10 @@ fieldset > legend { margin-bottom: var(--s2); }
 .answers .btn { min-height: 4.5rem; font-size: 1.1875rem; }
 
 @media (prefers-reduced-motion: no-preference) {
-  main.enter > * { animation: enter .3s var(--ease) both; }
+  main.enter > :not(.board) { animation: enter .3s var(--ease) both; }
   @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 }
-@media (prefers-reduced-motion: reduce) { .btn, .flap { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .btn, .flap, .game { transition: none; } }
 </style>
 </head>
 <body>
@@ -182,31 +234,593 @@ fieldset > legend { margin-bottom: var(--s2); }
 
 <script id="logic">
 const WORDS = Object.fromEntries(Object.entries({
-  'Djur': 'Pingvin|Elefant|Giraff|Känguru|Krokodil|Orm|Apa|Lejon|Katt|Hund|Häst|Ko|Gris|Kyckling|Anka|Uggla|Örn|Flamingo|Struts|Påfågel|Haj|Val|Delfin|Bläckfisk|Krabba|Sköldpadda|Groda|Kanin|Igelkott|Ekorre|Björn|Varg|Räv|Älg|Ren|Kamel|Noshörning|Fladdermus|Spindel|Mygga',
-  'Filmer & serier': 'Titanic|Lejonkungen|Harry Potter|Frost|Spider-Man|Batman|Star Wars|Jurassic Park|Hajen|King Kong|Shrek|Hitta Nemo|Ratatouille|Toy Story|Matrix|Rocky|James Bond|Indiana Jones|Pirates of the Caribbean|Sagan om ringen|Ensam hemma|Grinchen|E.T.|Ghostbusters|Avatar|Barbie|Top Gun|Forrest Gump|Mamma Mia|Dirty Dancing|Vänner|Game of Thrones|Stranger Things|Squid Game|Breaking Bad|The Walking Dead|Bron|Solsidan|Sällskapsresan|Pippi Långstrump',
-  'Yrken': 'Brandman|Polis|Läkare|Tandläkare|Frisör|Kock|Bagare|Servitör|Bonde|Fiskare|Pilot|Busschaufför|Astronaut|Clown|Trollkarl|Dirigent|Målare|Snickare|Rörmokare|Elektriker|Murare|Städare|Lärare|Domare|Fotograf|Journalist|Programmerare|Sekreterare|Kassör|Vakt|Soldat|Detektiv|Skådespelare|Balettdansös|Brevbärare|Sopgubbe|Veterinär|Barnmorska|Massör|Lokförare',
-  'Sport': 'Fotboll|Ishockey|Innebandy|Handboll|Basket|Volleyboll|Tennis|Bordtennis|Badminton|Golf|Bowling|Dart|Biljard|Curling|Simning|Simhopp|Konstsim|Rodd|Surfing|Segling|Längdskidor|Slalom|Backhoppning|Skidskytte|Snowboard|Konståkning|Boxning|Brottning|Karate|Fäktning|Bågskytte|Höjdhopp|Stavhopp|Spjutkastning|Kulstötning|Häcklöpning|Maraton|Tyngdlyftning|Ridning|Dragkamp',
-  'Vardagssaker': 'Tandborste|Dammsugare|Paraply|Hårtork|Tvättmaskin|Brödrost|Mikrovågsugn|Korkskruv|Stekpanna|Potatisskalare|Vattenkanna|Strykjärn|Symaskin|Hammare|Skruvmejsel|Borrmaskin|Såg|Stege|Gräsklippare|Spade|Kratta|Hängmatta|Cykel|Resväska|Ryggsäck|Glasögon|Kontaktlinser|Rakhyvel|Läppstift|Nagellack|Toalettpapper|Dusch|Hiss|Rulltrappa|Dörrklocka|Väckarklocka|Fjärrkontroll|Gitarr|Piano|Snöskyffel',
-  'Kända personer': 'Zlatan Ibrahimović|Michael Jackson|Elvis Presley|Freddie Mercury|Madonna|Beyoncé|Lady Gaga|Taylor Swift|Elton John|Eminem|Avicii|Björn Borg|Usain Bolt|Muhammad Ali|Cristiano Ronaldo|Lionel Messi|Serena Williams|Charlie Chaplin|Marilyn Monroe|Arnold Schwarzenegger|Sylvester Stallone|Jackie Chan|Bruce Lee|Johnny Depp|Mr. Bean|Gordon Ramsay|Oprah Winfrey|Albert Einstein|Leonardo da Vinci|Picasso|Mozart|Beethoven|Napoleon|Julius Caesar|Kleopatra|Kung Carl Gustaf|Greta Thunberg|Astrid Lindgren|Donald Trump|Steve Jobs'
+  'Jul': 'Tomten|Julgran|Julklapp|Adventsljusstake|Adventsstjärna|Lucia|Stjärngosse|Luciatåg|Pepparkaka|Pepparkakshus|Lussekatt|Glögg|Julskinka|Janssons frestelse|Prinskorv|Lutfisk|Sill|Knäck|Ischoklad|Polkagris|Risgrynsgröt|Mandeln i gröten|Julbord|Julmust|Kalle Anka|Adventskalender|Tomteverkstad|Rudolf med röda mulen|Släde|Skorsten|Julstrumpa|Julkula|Glitter|Klä granen|Dansa runt granen|Slå in paket|Öppna julklappar|Snögubbe|Snöängel|Snöbollskrig|Pulka|Istapp|Snöflinga|Julbock|Halmstjärna|Kyssas under misteln|Hyacint|Julkrubba|Jesusbarnet|De tre vise männen|Ängel|Betlehem|Julkort|Julrim|Önskelista|Stilla natt|Nu är det jul igen|Vi äro musikanter|Bjällerklang|Julafton|Mellandagsrea|Julmarknad|Karl-Bertil Jonsson|Ebenezer Scrooge|Tomtenisse|Tomteluva|Tomteskägg|Ful jultröja|Julstress|Julstädning|Julbak|Dopp i grytan|Vörtbröd|Rödbetssallad|Clementin|Nötknäppare|Paketsnöre|Tända adventsljus|Nyårsraket|Nyårslöfte|Tolvslaget',
+  'Djur': 'Pingvin|Elefant|Giraff|Känguru|Krokodil|Orm|Apa|Lejon|Katt|Hund|Häst|Ko|Gris|Kyckling|Anka|Uggla|Örn|Flamingo|Struts|Påfågel|Haj|Val|Delfin|Bläckfisk|Krabba|Sköldpadda|Groda|Kanin|Igelkott|Ekorre|Björn|Varg|Räv|Älg|Ren|Kamel|Noshörning|Fladdermus|Spindel|Mygga|Tiger|Zebra|Flodhäst|Gorilla|Panda|Koala|Sengångare|Tvättbjörn|Bäver|Grävling|Utter|Säl|Valross|Isbjörn|Lodjur|Gepard|Myra|Bi|Geting|Fjäril|Nyckelpiga|Gräshoppa|Skorpion|Snigel|Mask|Mus|Råtta|Hamster|Marsvin|Får|Get|Åsna|Tupp|Kalkon|Svan|Papegoja|Hackspett|Kråka|Ödla|Kameleont',
+  'Filmer & serier': 'Titanic|Lejonkungen|Harry Potter|Frost|Spider-Man|Batman|Star Wars|Jurassic Park|Hajen|King Kong|Shrek|Hitta Nemo|Ratatouille|Toy Story|Matrix|Rocky|James Bond|Indiana Jones|Pirates of the Caribbean|Sagan om ringen|Ensam hemma|Grinchen|E.T.|Ghostbusters|Avatar|Barbie|Top Gun|Forrest Gump|Mamma Mia|Dirty Dancing|Vänner|Game of Thrones|Stranger Things|Squid Game|Breaking Bad|The Walking Dead|Bron|Solsidan|Sällskapsresan|Pippi Långstrump|Askungen|Snövit|Törnrosa|Den lilla sjöjungfrun|Skönheten och odjuret|Aladdin|Djungelboken|Dumbo|Bambi|Pinocchio|Peter Pan|Alice i Underlandet|Trollkarlen från Oz|Superman|Iron Man|Hulken|Wonder Woman|Terminator|Alien|Gladiator|Pulp Fiction|Gudfadern|Pretty Woman|Grease|Karate Kid|Tillbaka till framtiden|Mission: Impossible|The Hunger Games|Twilight|Joker|Dumma mej|Kung Fu Panda|Simpsons|Scooby-Doo|Svampbob Fyrkant|Tom och Jerry|Emil i Lönneberga|Bröderna Lejonhjärta|Ronja Rövardotter|Göta kanal|Jönssonligan',
+  'Yrken': 'Brandman|Polis|Läkare|Tandläkare|Frisör|Kock|Bagare|Servitör|Bonde|Fiskare|Pilot|Busschaufför|Astronaut|Clown|Trollkarl|Dirigent|Målare|Snickare|Rörmokare|Elektriker|Murare|Städare|Lärare|Domare|Fotograf|Journalist|Programmerare|Sekreterare|Kassör|Vakt|Soldat|Detektiv|Skådespelare|Balettdansös|Brevbärare|Sopgubbe|Veterinär|Barnmorska|Massör|Lokförare|Sjuksköterska|Kirurg|Psykolog|Optiker|Förskollärare|Rektor|Forskare|Arkeolog|Arkitekt|Advokat|Präst|Nunna|Statsminister|Spion|Livvakt|Badvakt|Flygvärdinna|Kapten|Dykare|Taxichaufför|Bilmekaniker|Svetsare|Smed|Skräddare|Skomakare|Trädgårdsmästare|Skogshuggare|Jägare|Slaktare|Konditor|Bartender|Diskare|Fönsterputsare|Skorstensfejare|Parkeringsvakt|Tatuerare|Modell|Operasångare|Rockstjärna|Discjockey|Komiker|Författare|Nyhetsankare|Meteorolog|Mäklare|Akrobat|Lejontämjare|Personlig tränare|Kranförare',
+  'Sport': 'Fotboll|Ishockey|Innebandy|Handboll|Basket|Volleyboll|Tennis|Bordtennis|Badminton|Golf|Bowling|Dart|Biljard|Curling|Simning|Simhopp|Konstsim|Rodd|Surfing|Segling|Längdskidor|Slalom|Backhoppning|Skidskytte|Snowboard|Konståkning|Boxning|Brottning|Karate|Fäktning|Bågskytte|Höjdhopp|Stavhopp|Spjutkastning|Kulstötning|Häcklöpning|Maraton|Tyngdlyftning|Ridning|Dragkamp|Rugby|Amerikansk fotboll|Baseboll|Cricket|Bandy|Vattenpolo|Beachvolley|Padel|Squash|Minigolf|Frisbeegolf|Boule|Kubb|Judo|Sumobrottning|Kickboxning|Breakdance|Gymnastik|Trampolin|Hopprep|Rockring|Längdhopp|Trestegshopp|Diskuskastning|Släggkastning|Stafett|Orientering|Gång|Triathlon|Mountainbike|Skateboard|Rullskridskor|Bob|Rodel|Puckelpist|Vattenskidor|Vindsurfing|Kanot|Forsränning|Fallskärmshopp|Bergsklättring|Bungyjump|Formel 1|Motocross|Rally|Gokart|Armbrytning|Yoga',
+  'Vardagssaker': 'Tandborste|Dammsugare|Paraply|Hårtork|Tvättmaskin|Brödrost|Mikrovågsugn|Korkskruv|Stekpanna|Potatisskalare|Vattenkanna|Strykjärn|Symaskin|Hammare|Skruvmejsel|Borrmaskin|Såg|Stege|Gräsklippare|Spade|Kratta|Hängmatta|Cykel|Resväska|Ryggsäck|Glasögon|Kontaktlinser|Rakhyvel|Läppstift|Nagellack|Toalettpapper|Dusch|Hiss|Rulltrappa|Dörrklocka|Väckarklocka|Fjärrkontroll|Gitarr|Piano|Snöskyffel|Kaffebryggare|Vattenkokare|Diskmaskin|Kylskåp|Elvisp|Osthyvel|Konservöppnare|Rivjärn|Kavel|Gaffel|Vinglas|Termos|Stearinljus|Tändsticka|Ficklampa|Batteri|Sax|Tejp|Häftapparat|Suddgummi|Penna|Linjal|Miniräknare|Tangentbord|Hörlurar|Kamera|Kikare|Soffa|Kudde|Gungstol|Spegel|Kam|Schampo|Deodorant|Tandtråd|Tvål|Handduk|Klädhängare|Dragkedja|Bälte|Slips|Handskar|Halsduk|Strumpor|Högklackade skor|Gummistövlar|Mopp|Brevlåda|Nyckel|Hänglås|Plånbok|Solstol|Grill|Skottkärra|Vattenslang|Barnvagn|Rullator|Kryckor|Termometer|Plåster',
+  'Kända personer': 'Zlatan Ibrahimović|Michael Jackson|Elvis Presley|Freddie Mercury|Madonna|Beyoncé|Lady Gaga|Taylor Swift|Elton John|Eminem|Avicii|Björn Borg|Usain Bolt|Muhammad Ali|Cristiano Ronaldo|Lionel Messi|Serena Williams|Charlie Chaplin|Marilyn Monroe|Arnold Schwarzenegger|Sylvester Stallone|Jackie Chan|Bruce Lee|Johnny Depp|Mr. Bean|Gordon Ramsay|Oprah Winfrey|Albert Einstein|Leonardo da Vinci|Picasso|Mozart|Beethoven|Napoleon|Julius Caesar|Kleopatra|Kung Carl Gustaf|Greta Thunberg|Astrid Lindgren|Donald Trump|Steve Jobs|Carola|Loreen|Måns Zelmerlöw|Robyn|Håkan Hellström|Per Gessle|Rihanna|Shakira|Adele|Britney Spears|Justin Bieber|Miley Cyrus|Ed Sheeran|Harry Styles|Ariana Grande|Billie Eilish|Snoop Dogg|Kanye West|Tina Turner|Whitney Houston|David Bowie|Mick Jagger|Bob Marley|Jimi Hendrix|John Lennon|Ozzy Osbourne|Tiger Woods|Michael Jordan|Mike Tyson|David Beckham|Armand Duplantis|Charlotte Kalla|Sarah Sjöström|Ingemar Stenmark|Tom Cruise|Brad Pitt|Angelina Jolie|Leonardo DiCaprio|Will Smith|Jim Carrey|Dwayne Johnson|Keanu Reeves|Julia Roberts|Greta Garbo|Elon Musk|Bill Gates|Mark Zuckerberg|Barack Obama|Drottning Elizabeth|Drottning Silvia|Kronprinsessan Victoria|Nelson Mandela|Gandhi|Alfred Nobel|Isaac Newton|Van Gogh|Shakespeare|Neil Armstrong|Robert Gustafsson',
+  'Saker man gör': 'Borsta tänderna|Sola|Bada bastu|Tälta|Fiska|Plocka svamp|Plocka bär|Grilla korv|Baka bullar|Steka pannkakor|Diska|Dammsuga|Stryka skjortor|Vika tvätt|Bädda sängen|Byta blöja|Klippa gräset|Skotta snö|Måla naglarna|Raka sig|Sminka sig|Snarka|Gå i sömnen|Försova sig|Nysa|Hicka|Gråta|Gäspa|Klia sig på ryggen|Kittla någon|Kramas|Fria|Gifta sig|Dansa tango|Sjunga karaoke|Spela luftgitarr|Spela trummor|Spela fiol|Spela tv-spel|Spela schack|Lägga pussel|Läsa tidningen|Ta en selfie|Prata i telefon|Skicka sms|Fickparkera|Tanka bilen|Byta däck|Cykla i motvind|Missa bussen|Åka berg-och-dalbana|Flyga drake|Blåsa såpbubblor|Blåsa upp en ballong|Bygga sandslott|Klättra i träd|Gunga|Gömma sig|Smyga|Jonglera|Stå på händer|Gå på lina|Mjölka en ko|Rasta hunden|Halka på en banan|Tappa nycklarna|Gå på tå|Äta spaghetti|Äta med pinnar|Hugga ved|Tända en brasa|Montera Ikea-möbler|Stå i kö|Prova kläder|Knyta skorna|Knyta en slips|Bryta benet|Få en spruta|Lyfta vikter|Göra armhävningar|Mata änder',
+  'Mat & dryck': 'Pizza|Hamburgare|Varmkorv|Tacos|Sushi|Spaghetti|Lasagne|Köttbullar|Pannkakor|Våfflor|Ärtsoppa|Falukorv|Surströmming|Räkmacka|Smörgåstårta|Kebab|Falafel|Pommes frites|Potatismos|Stekt ägg|Omelett|Bacon|Biffstek|Grillad kyckling|Fiskpinnar|Kräftor|Hummer|Ostron|Musslor|Sallad|Popcorn|Chips|Glass|Choklad|Tuggummi|Klubba|Sockervadd|Lakrits|Semla|Kanelbulle|Prinsesstårta|Chokladboll|Kladdkaka|Äppelpaj|Munk|Croissant|Knäckebröd|Ost|Smör|Honung|Ketchup|Senap|Chili|Vitlök|Lök|Morot|Gurka|Tomat|Potatis|Majskolv|Broccoli|Avokado|Banan|Äpple|Apelsin|Citron|Vattenmelon|Ananas|Kokosnöt|Jordgubbe|Vindruvor|Körsbär|Kaffe|Te|Mjölk|Läsk|Juice|Öl|Rödvin|Champagne|Milkshake|Varm choklad|Yoghurt|Flingor',
+  'Platser': 'Strand|Skog|Öken|Djungel|Vulkan|Grotta|Vattenfall|Bergstopp|Öde ö|Nordpolen|Månen|Rymdstation|Flygplats|Tågstation|Tunnelbana|Busshållplats|Bensinstation|Parkeringshus|Sjukhus|Apotek|Skola|Förskola|Bibliotek|Museum|Biograf|Teater|Opera|Cirkus|Nöjespark|Djurpark|Akvarium|Simhall|Gym|Fotbollsarena|Ishall|Skidbacke|Golfbana|Lekplats|Nattklubb|Restaurang|Kafé|Bageri|Mataffär|Köpcentrum|Loppis|Frisörsalong|Bank|Polisstation|Brandstation|Fängelse|Domstol|Kyrka|Kyrkogård|Slott|Spökhus|Fyr|Bondgård|Campingplats|Hotell|Igloo|Bastu|Kontor|Fabrik|Byggarbetsplats|Hamn|Ubåt|Kryssningsfartyg|Husvagn|Trädkoja|Källare|Badrum|Paris|London|New York|Venedig|Egypten|Kinesiska muren|Eiffeltornet|Frihetsgudinnan|Liseberg|Gröna Lund|Ikea|Systembolaget'
 }).map(([category, words]) => [category, words.split('|')]));
 
+// Frågorna numreras från 1 i den här ordningen.
+const QUESTIONS = `Läs upp dina Snapchat bestfriends
+Läs upp de 5 senaste du skickade en snap till
+Hur många killar/tjejer snackar du med just nu?
+Vem var ditt senaste ligg och var det bra?
+3 saker som gör dig avtänd.
+Hur långt har du gått för att få en nyårskyss?
+3 saker som gör dig kåt detaljerat
+Vem var ditt senaste hångel och hur var det?
+Är du bra i sängen? Varför/varför inte?
+Vad är ditt största fuckup i sängen?
+Vem var ditt sämsta ligg?
+Vem var ditt bästa ligg? Varför var det bra?
+Om du fick ligga med en du redan legat med, vem skulle det vara?
+Om du fick ångra en du redan legat med vem skulle det vara?
+Hur ofta onanerar du?
+Ditt bästa orgasmtips
+Berätta om det pinsammaste du gjort på en fest/ute.
+3 tips till oralsex?
+Berätta detaljerat om ett one night stand
+Säg alla vänner som du är bukis med
+Vilket är den sjukaste platsen du legat på?
+Vem är din crush? Annars senaste crush
+Vem här inne hade du helst bytt utseende med?
+Senaste gången du hade sex?
+Senaste gången du onanerade?
+Hur mycket pengar hade du kunnat lägga på en första dejt där du bjuder?
+Vem i rummet hånglar du med helst?
+Vem i rummet ligger du med helst?
+Hur många har du legat med?
+Hur många har du hånglat med i år?
+Det snuskigaste du gjort på jobbet?
+Det snuskigaste du gjort i sängen?
+Celibat i 1 år eller dåligt sex i 1 år
+Har du strippat för någon, om du har, berätta hur du gjorde det
+När och var förlorade du din oskuld, om du inte har, när vill du göra det?
+Har du varit otrogen?
+Om du skulle ha en trekant, hade det varit med två av motsatt kön eller två med samma kön?
+Varje gång du dricker måste valfri också dricka
+Har du någon gång blivit bunden under sex och om inte, är det något du vill prova?
+Har du haft telefonsex?
+Har du haft snapchat-sex?
+Har du ljugit för att få någon i säng, och vad sa du i så fall?
+Vilken kroppsdel på det kön du är attraherad av är sexigast?
+Har du använt en sexleksak? Förklara detaljerat
+Skulle du kunna tänka dig att använda anus i sexuellt syfte?
+Sex på offentlig plats? Och i så fall var
+Har du tagit nakenbilder på dig själv?
+Har du tagit nakenbilder på någon annan?
+Nämn en kändis du skulle kunna ha sex med
+Berätta om hur du hade velat ha en första dejt?
+Nämn en person dubbelt så gammal som du som du skulle kunna ligga med
+Vad är din age-limit på att haffa någon både yngre & äldre
+Vem är den äldsta du hållit på med? Berätta
+Vem är den mest oväntade du hållit på med?
+Har du någon gång legat med 2 personer under samma dygn, berätta i så fall
+Har du hånglat med fler än 3 samma kväll? Berätta
+Har du sårat någon rejält någon gång? Berätta
+Vem här inne tror du blir milf/dilf
+Morgonsex eller kvällssex?
+Vad är din weak-spot när det kommer till sex?
+Vilken sex-ställning är din favorit
+Berätta om ditt värsta sex
+Berätta om ditt bästa sex
+Vilka olika länder har du legat i?
+Har du legat på en båt? Berätta
+3 egenskaper som din drömkille/drömtjej har
+3 saker som en kille/tjej måste ha om du ska involvera dig i dem seriöst
+3 saker som en kille/tjej inte får ha om du ska involvera dig i dem seriöst
+Vad är ditt guilty pleasure?
+3 saker du avskyr med det motsatta könet
+3 saker du älskar med det motsatta könet
+Är du söt, snygg eller sexig?
+Favorit soundtrack under sex?
+Om du var tvungen att ha sex med en person av ditt egna kön, vem skulle det vara?
+Har du varit intresserad av någon av samma kön?
+Matsex? Berätta
+Har du legat med fler än 10 personer sammanlagt?
+Var drar du gränsen vid att en person legat med ”många”
+Berätta om en gång du fått smisk
+Tycker du om någon just nu?
+Vad gör dig galet kåt?
+Haft sex i snön eller på is? Berätta
+Haft sex på en strand? Berätta
+Om du fick ändra 1 sak med dig själv, vad skulle det vara?
+Vad är ditt bästa trick i sängen för att någon ska komma ihåg dig?
+Hur gör du för att någon ska falla för dig? Detaljerat tack!
+Hur får man dig i säng?
+Hur får du andra i säng?
+Vad är ditt bästa raggningstips?
+Din bästa raggningsreplik?
+Ditt senaste och värsta ligg?
+Vad är ditt dirty pleasure?
+Rumpa eller tuttar och varför?
+Lång och smal med stor snopp eller kort och mullig med liten snopp?
+Does size matter!?!?!?
+Vad är sexigast på det motsatta könet?
+Vad är det sexigaste på din kropp?
+Vad är det pinsammaste du gjort i sängen?
+Vad är ditt bästa achievement i sängen?
+Ligga med någon som är dubbelt så gammal som du eller aldrig mer ligga?
+Vem tror du är snuskigast i sängen?
+Vem som du legat med ligger du inte med igen över din döda kropp?
+Hur långt eller kort är ett riktigt nice sex för dig?
+Är doggystyle nice?
+Nämn dina 3 bästa hångel
+Har du någonsin haft sex i köket? Berätta
+Salt eller peppar?
+Nämn dina topp 3 bästa personer som du legat med, förklara också varför de var bra
+Anser du att det är någon typ av cred om man legat med många?
+Tror du någon är bättre i sängen som har haft många one night stands eller en långvarig partner, förklara
+Brunett eller blondin?
+Kollar du porr eller fantiserar du när du onanerar? Eller hur gör du?
+Gjort ett sugmärke på någon? Och i så fall var det med flit, förklara
+Kysst någon över 30? Föräldrar gills inte. Förklara
+Hånglat med någon annans kille/tjej? Berätta
+Har du varit taggad på/flörtat med en kompis syskon?
+Vem här inne hade du helst fått barn med?
+Hur långt är du villig att gå på första dejten?
+Tror du på att man har en själsfrände eller flera?
+När grät du sist? Berätta
+Vad är det mest romantiska du vet?
+Vad är det sexigaste personlighetsdraget du vet?
+Vad är det fysiskt sexigaste på det motsatta könet?
+Vad är det första du lägger märkte till på motsatta könet?
+Finns du på någon dejtingsida, och i så fall vilken/vilka?
+Har du någonsin varit på en sexklubb, om inte, vill du?
+Har du någon gång blivit kysst av någon av samma kön, vem i så fall?
+Har du med dig några kondomer just nu?
+Har du någon gång glömt dina underkläder någonstans? Berätta
+Vilket är ditt mest romantiska minne?
+På en skala 1-10 hur tänd är du just nu?
+Peka ut de 2 mest troliga deltagarna som kommer hångla innan kvällen är slut
+Ratea 1-10 hur snyggt ditt senaste ligg var.
+Vilken låt sätter du på om du vill förföra någon?
+Beskriv hur du är i sängen med 3 ord
+Har du haft eller skulle du vilja ha analsex?
+Har du haft sex hög någon gång? Berätta
+Ditt värsta first impression på någon annans föräldrar?
+Hur många gånger om dagen har du haft sex som max?
+Om du kunde ändra 1 sak i ditt förflutna vad skulle det vara?
+Om du har fler än ett ex, jämför ditt sexliv med de två och nämn namn
+Gillar du dirty talk? Varför/varför inte?
+Gillar du att använda sexleksaker när du har sex?
+Har du någonsin legat med någon för att få den att gilla dig? Vem och varför?
+Har du någonsin gråtit under eller precis efter en orgasm?
+Har du någonsin använt en kondom med smak?
+Hur många engångsligg har du haft?
+Har du några fetischer? Vilka isf?
+Vilken är din snuskigaste dröm?
+Har du gjort något snuskigt i en bil någon gång? Berätta
+När har du älskat någon som inte älskat dig tillbaka?
+Ge oralsex till någon med samma kön eller få oralsex från någon med samma kön?
+Har du blivit dumpad?
+Vilken är den bästa lärdomen du tar från dina tidigare relationer?
+Grower eller shower? Motivera
+Skulle du ta tillbaka någon som varit otrogen?
+Vad är bättre, att någon är ärlig med att den inte gillar dig eller om de håller det för sig själva?
+Att dumpa eller bli dumpad? Vad är minst smärtsamt tror du?
+Hur ser du på droger?
+Äta ravioli varje dag för resten av ditt liv eller aldrig mer få åka skidor?
+Vilken har varit din värsta sextorka hittills?
+Ditt värsta fyllemöte med dina föräldrar?
+Ha dåligt sex med en riktigt het jävla människa eller ha världens bästa sex med någon riktigt ful?
+Har du homosexuella fantasier?
+Gillar du klädsex?
+Hur påklädd har du varit som mest under sex?
+Har du provat eller skulle vilja prova BDSM?
+Vem i rummet tror du kysser bäst? Du får basera detta på egna erfarenheter
+Vilken är den märkligaste platsen du kissat på?
+Har du någon gång avsiktligt spridit ett falskt rykte?
+Om du hade behövt swisha en deltagare 5000kr som den får göra vad den vill med, vem väljer du och varför?
+Vem har du stalkat och varför?
+Är du en giver?
+Skulle du kunna haffa personen till höger om dig?
+Aldrig mer få konsumera alkohol eller aldrig mer få konsumera koffein?
+Vad skäms du mest över hos din partner eller ex?
+Berätta om ditt sämsta hångel.
+Är du förtjust i någon i rummet? Och i så fall vem?
+Har du någon gång ändrat dig om att vilja ha sex med någon efter att ha sett den naken?
+Var var du första gången du kysste någon?
+Är du rädd för att dö?
+Boxer eller briefs?
+Har du haft en könsjukdom? Om ja, vilken?
+Personen till vänster om dig får välja tre personer du kör fuck, marry, kill på.
+Om du har rökt cigg, när var första gången?
+Om du kunde gå på date med vem som helst i världen vem skulle det vara?
+Om du skulle gå på dejt med någon av deltagarna vem skulle det vara?
+Vem var ditt första hångel?
+Vilken typ av person blir du onykter? Blir du glad, ledsen, social, glädjespridare, aggressiv, sexuell?
+Var förlorade du din oskuld?
+Vad gör dig mest upphetsad?
+Hur var din värsta kyss?
+Har du mött någon från en dejtingsida, vad gjorde ni och hur var det?
+Har du någon gång fått ett ligg från en dejtingapp?
+Din största lögn för att slippa ett ligg?
+Hur många killar/tjejer har du snackat med samtidigt?
+Hur snabbt har du fått orgasm?
+Hur snabbt har du fått någon annan att komma?
+Välj 1 - kändis, makt eller pengar
+Hur långt skulle du kunna gå med någon i rummet?
+Har du varit otrogen någon gång?
+Största åldersskillnad med någon du legat med?
+Din största lögn till polarna om varför du ej fått ligga?
+Vad måste man göra för att få en kyss från dig?
+Berätta om din första fylla
+Vad är det värsta med att vara tjej/kille?
+Vilken kvinnlig deltagare ger den bästa avsugningen och varför tror du det?
+Vilken manlig deltagare är bäst på att slicka och varför tror du det?
+Har du playat någon någon gång?
+Ge exempel när någon försökt förföra dig och det gick åt helvete
+Vilken typ av person är du när du gillar någon? Är du på eller av?
+Är du den som oftast tar kontakt med folk du är sexuellt intresserad av eller kommer de till dig?
+Visa dina instagram DMs för deltagarna
+Visa din tionde senaste bild i ditt fotoalbum
+Visa upp din snyggaste tinder-match
+Är det otrohet att kyssa någon annan?
+Vilken är din bästa egenskap, fysiskt och känslomässigt?
+Någonsin tänkt på någon annan under sex? Vem i såna fall?
+Någonsin hamnat i bråk med en vakt? I så fall berätta
+Berätta om ditt senaste bråk
+Är du hellre i förhållande eller singel? Varför?
+Läs upp senaste personen du sökte upp på Instagram
+Hade du kunnat haffa personen vänster om dig?
+Visa en bild (med kläder på) på ditt snyggaste ligg`.split('\n');
+
+const SONGS = Object.fromEntries(Object.entries({
+  Svenska: `Sommartider|Gyllene Tider
+Flickorna på TV2|Gyllene Tider
+Gå & fiska!|Gyllene Tider
+När vi två blir en|Gyllene Tider
+Öppna landskap|Ulf Lundell
+Sommaren är kort|Tomas Ledin
+En del av mitt hjärta|Tomas Ledin
+Snart tystnar musiken|Tomas Ledin
+Fångad av en stormvind|Carola
+Främling|Carola
+Evighet|Carola
+Diggi-loo diggi-ley|Herreys
+Bara få va mig själv|Laleh
+Kom igen Lena!|Håkan Hellström
+Känn ingen sorg för mig Göteborg|Håkan Hellström
+Det kommer aldrig va över för mig|Håkan Hellström
+Ramlar|Håkan Hellström
+Jag kommer|Veronica Maggio
+Måndagsbarn|Veronica Maggio
+Välkommen in|Veronica Maggio
+Där jag hänger min hatt|Norlie & KKV
+Din soldat|Albin och Kristin Amparo
+Ta mig till havet|Peter Lundblad
+Vem kan man lita på?|Hoola Bandoola Band
+Staten och kapitalet|Ebba Grön
+800 grader|Ebba Grön
+Sommarnatt|Snowstorm
+Vill ha dej|Freestyle
+En kväll i tunnelbanan|Noice
+Öppna din dörr|Tommy Nilsson
+Om du var här|Kent
+Dom andra|Kent
+Utan dina andetag|Kent
+Guld och gröna skogar|Hasse Andersson
+Änglahund|Hasse Andersson
+Leende guldbruna ögon|Vikingarna
+Jag vill vara din, Margareta|Sten & Stanley
+För kärlekens skull|Ted Gärdestad
+Jag vill ha en egen måne|Ted Gärdestad
+Himlen är oskyldigt blå|Ted Gärdestad
+Sol, vind och vatten|Ted Gärdestad
+Vandraren|Nordman
+Kärleken är evig|Lena Philipsson
+Det gör ont|Lena Philipsson
+Dansa i neon|Lena Philipsson
+Jag ljuger så bra|Linda Bengtzing
+Alla flickor|Linda Bengtzing
+Mikrofonkåt|Petter
+Boten Anna|Basshunter
+Sånt är livet|Anita Lindblom
+Efter plugget|Factory
+Stad i ljus|Tommy Körberg
+Bara bada bastu|KAJ
+Dansa pausa|Panetoz
+Sommar och sol|Markoolio
+Åka pendeltåg|Markoolio
+Tusen och en natt|Charlotte Perrelli
+Ängeln i rummet|Eva Dahlgren
+Vem tänder stjärnorna|Eva Dahlgren
+Här kommer Pippi Långstrump|Inger Nilsson`,
+  Engelska: `Dancing Queen|ABBA
+Mamma Mia|ABBA
+Waterloo|ABBA
+Gimme! Gimme! Gimme!|ABBA
+The Winner Takes It All|ABBA
+Bohemian Rhapsody|Queen
+Don't Stop Me Now|Queen
+We Are the Champions|Queen
+I Want to Break Free|Queen
+Wonderwall|Oasis
+Don't Look Back in Anger|Oasis
+Hey Jude|The Beatles
+Let It Be|The Beatles
+Yesterday|The Beatles
+Billie Jean|Michael Jackson
+Beat It|Michael Jackson
+Livin' on a Prayer|Bon Jovi
+It's My Life|Bon Jovi
+Sweet Caroline|Neil Diamond
+Don't Stop Believin'|Journey
+The Final Countdown|Europe
+Take On Me|a-ha
+Africa|Toto
+Summer of '69|Bryan Adams
+I Will Always Love You|Whitney Houston
+I Wanna Dance with Somebody|Whitney Houston
+My Heart Will Go On|Céline Dion
+Total Eclipse of the Heart|Bonnie Tyler
+I Will Survive|Gloria Gaynor
+Girls Just Want to Have Fun|Cyndi Lauper
+Like a Prayer|Madonna
+Wannabe|Spice Girls
+...Baby One More Time|Britney Spears
+Toxic|Britney Spears
+I Want It That Way|Backstreet Boys
+Barbie Girl|Aqua
+Umbrella|Rihanna
+Halo|Beyoncé
+Single Ladies|Beyoncé
+Bad Romance|Lady Gaga
+Poker Face|Lady Gaga
+Shallow|Lady Gaga och Bradley Cooper
+Firework|Katy Perry
+Party in the U.S.A.|Miley Cyrus
+Wrecking Ball|Miley Cyrus
+Flowers|Miley Cyrus
+Rolling in the Deep|Adele
+Someone Like You|Adele
+Love Story|Taylor Swift
+Shake It Off|Taylor Swift
+Mr. Brightside|The Killers
+Viva la Vida|Coldplay
+Perfect|Ed Sheeran
+Baby|Justin Bieber
+What Makes You Beautiful|One Direction
+Wake Me Up|Avicii
+Hey Brother|Avicii
+Let It Go|Idina Menzel
+Euphoria|Loreen
+All I Want for Christmas Is You|Mariah Carey`
+}).map(([lang, text]) => [lang, text.split('\n').map(row => ({ w: row.split('|')[0], artist: row.split('|')[1] }))]));
+
+// Picolo: {a} och {b} byts mot två olika spelare. En regel har en text när den börjar och en när den slutar.
+const PROMPTS = `{a}, dela ut 4 klunkar hur du vill.
+{a} och {b}, titta varandra i ögonen. Den som skrattar eller tittar bort först dricker 3 klunkar.
+{a} och {b} kör sten, sax, påse. Förloraren dricker 3 klunkar.
+{a}, gissa vem {b} senast hånglade med. Gissar du fel dricker du 3 klunkar, annars dricker {b}.
+{a}, berätta två sanningar och en lögn om ditt kärleksliv. Alla som gissar fel dricker 2 klunkar.
+{a}, ge {b} en uppriktig komplimang utan att skratta, eller drick 3 klunkar.
+{a}, visa din senaste sökning på mobilen eller drick 4 klunkar.
+{a}, låt {b} välja ett ord som du måste skicka till ditt ex eller din crush. Vägrar du dricker du 5 klunkar.
+{a}, härma någon i rummet. Den som först gissar rätt får dela ut 3 klunkar.
+{a}, visa din bästa förförarblick för {b}. Skrattar {b} dricker {b} 2 klunkar, annars dricker du.
+{a}, ragga på {b} med din sämsta raggningsreplik eller drick 3 klunkar.
+{a}, massera {b} på axlarna tills nästa kort är läst, om {b} vill. Annars dricker ni 2 klunkar var.
+{a}, dansa i 15 sekunder utan musik eller drick 4 klunkar.
+{a}, säg fem saker du gillar i sängen på tio sekunder eller drick 3 klunkar.
+{a}, vem i rummet skulle du ringa om du behövde gömma en kropp? Den personen dricker 2 klunkar.
+{a}, välj någon som du tror har fler hemligheter än du. Ni dricker 2 klunkar var.
+{a}, berätta om din värsta dejt eller drick 4 klunkar.
+{a}, låt {b} läsa upp ditt senaste sms högt eller drick 4 klunkar.
+{a}, visa den fulaste selfien du har i mobilen eller drick 3 klunkar.
+{a}, gissa hur många {b} har legat med. Ni dricker lika många klunkar som du gissade fel, men högst 5.
+{a} och {b}, byt ett klädesplagg tills spelet är slut eller drick 4 klunkar var.
+{a}, stön så övertygande du kan i fem sekunder eller drick 4 klunkar.
+{a}, viska något snuskigt till {b}. Rodnar {b} dricker {b} 3 klunkar, annars dricker du.
+{a}, beskriv ditt senaste ligg med en maträtt eller drick 3 klunkar.
+{a}, rangordna rummets tre bästa kyssare enligt din magkänsla eller drick 4 klunkar.
+{a} och {b}, svara samtidigt: vem av er är bäst i sängen? Svarar ni olika dricker ni 3 klunkar var.
+{a}, berätta vad du tänkte första gången du träffade {b} eller drick 3 klunkar.
+{a}, låt gruppen ställa en valfri fråga till dig. Svara eller drick 5 klunkar.
+{a}, säg vem i rummet som är mest din typ eller drick 4 klunkar.
+{a} mot {b}: nämn sexställningar i tur och ordning. Den som först fastnar dricker 3 klunkar.
+{a} mot {b}: nämn kondommärken eller ölsorter i tur och ordning. Den som först fastnar dricker 3 klunkar.
+Kategori: dejtingappar. {a} börjar och ni går laget runt. Den som fastnar dricker 2 klunkar.
+Kategori: ursäkter för att slippa en dejt. {a} börjar. Den som fastnar dricker 2 klunkar.
+Kategori: saker man inte vill höra i sängen. {a} börjar. Den som fastnar dricker 3 klunkar.
+Kategori: svenska kändisar man skulle kunna hångla med. {a} börjar. Den som fastnar dricker 2 klunkar.
+Kategori: drinkar. {a} börjar. Den som fastnar dricker 2 klunkar.
+Kategori: ord som rimmar på sex. {a} börjar. Den som fastnar dricker 3 klunkar.
+Alla pekar på tre: vem är mest trolig att ringa sitt ex i kväll? Drick en klunk per finger som pekar på dig.
+Alla pekar på tre: vem är snuskigast? Drick en klunk per finger som pekar på dig.
+Alla pekar på tre: vem somnar först i kväll? Drick en klunk per finger som pekar på dig.
+Alla pekar på tre: vem flörtar mest utan att märka det? Drick en klunk per finger som pekar på dig.
+Alla pekar på tre: vem gifter sig först? Drick en klunk per finger som pekar på dig.
+Alla pekar på tre: vem har haft flest dejter i år? Drick en klunk per finger som pekar på dig.
+Alla pekar på tre: vem skulle klara sig sämst utan mobil i en vecka? Drick en klunk per finger som pekar på dig.
+Alla som har haft sex den senaste veckan dricker 2 klunkar. Alla andra dricker 3.
+Alla som har skickat en vågad bild dricker 2 klunkar.
+Alla som har hånglat med någon i det här rummet dricker 3 klunkar.
+Alla som är singlar delar ut 2 klunkar var.
+Alla som har stalkat ett ex den senaste månaden dricker 2 klunkar.
+Alla som har fejkat en orgasm dricker 3 klunkar.
+Alla som har ljugit om sin längd eller ålder på en dejt dricker 2 klunkar.
+Alla som har vaknat hemma hos någon och ångrat sig dricker 3 klunkar.
+Alla som har mindre än 30 procent batteri dricker 2 klunkar.
+Alla som har på sig svarta underkläder dricker 2 klunkar.
+Rösta: hellre ljuset tänt eller släckt? Minoriteten dricker 2 klunkar.
+Rösta: morgonsex eller kvällssex? Minoriteten dricker 2 klunkar.
+Rösta: är det otrohet att flörta på nätet? Minoriteten dricker 3 klunkar.
+Rösta: hellre inget sex eller ingen mobil i ett halvår? Minoriteten dricker 3 klunkar.
+Rösta: vem har bäst stil i kväll, {a} eller {b}? Förloraren dricker 2 klunkar.
+Rösta: vem skulle vinna ett dansbattle, {a} eller {b}? Förloraren får bevisa motsatsen eller dricka 3 klunkar.
+Sist att röra vid golvet dricker 3 klunkar.
+Sist att lägga ett finger på näsan dricker 3 klunkar.
+Skål! {a} håller ett tal på tio sekunder och sedan dricker alla 2 klunkar.
+{a} tänker på en siffra mellan 1 och 5. Den som gissar rätt delar ut lika många klunkar.`.split('\n');
+const VIRUS = `{a} och {b} måste dricka varje gång den andra dricker.|{a} och {b} behöver inte längre dricka samtidigt.
+{a} får inte säga ordet "jag". Varje gång kostar 1 klunk.|{a} får säga "jag" igen.
+Ingen får säga någons namn. Varje gång kostar 1 klunk.|Nu får ni använda namn igen.
+{a} är frågemästare. Alla som svarar på en fråga från {a} dricker 1 klunk.|{a} är inte längre frågemästare.
+Alla måste dricka med fel hand. Den som glömmer tar en klunk till.|Ni får dricka med vilken hand ni vill igen.
+{a} måste avsluta varje mening med "älskling". Varje miss kostar 1 klunk.|{a} slipper säga "älskling".
+{a} är tumkung. När {a} lägger tummen på bordet ska alla göra likadant. Sist dricker 2 klunkar.|{a} är inte längre tumkung.
+{a} och {b} får inte prata med varandra. Varje gång kostar 2 klunkar.|{a} och {b} får prata med varandra igen.
+Svordomar är förbjudna. Varje svordom kostar 1 klunk.|Nu får ni svära hur mycket ni vill.
+{a} måste prata på en valfri dialekt. Varje miss kostar 1 klunk.|{a} får prata som vanligt igen.
+{b} är {a}s butler och hämtar det {a} ber om. Vid ett nej dricker {b} 2 klunkar.|{b} har sagt upp sig som butler.
+Den som rör sin mobil dricker 2 klunkar. Den som läser korten är fredad.|Ni får röra mobilerna igen.
+{a} och {b} är ett kärlekspar och måste kalla varandra kärleksnamn. Varje miss kostar 1 klunk.|{a} och {b} har gjort slut.
+Ingen får peka med fingret. Använd armbågen, annars 1 klunk.|Ni får peka som vanligt igen.`.split('\n');
+
+const FAIR = 'Vatten eller läsk funkar lika bra som alkohol, och alla får alltid säga nej.';
+// start är skärmen som spelet börjar på. Spel utan start är bara en förklaring.
+const GAMES = {
+  charader: {
+    name: 'Charader', group: 'Lagspel', start: 'setup', about: 'Mima ordet så att laget kan gissa.', best: 'Bästa mimarna',
+    rules: [['Så spelar ni', ['Dela upp er i minst två lag med minst två spelare i varje.', 'Den som mimar håller in lappen för att se ordet och lägger sedan ner mobilen.', 'Mima utan ord och ljud medan laget gissar.', 'Tryck på Rätt eller Hoppa över. Varje rätt ord ger 1 poäng.', 'När tiden är ute är det nästa lags tur.']]]
+  },
+  varv: {
+    name: 'Tre varv', group: 'Lagspel', start: 'setup', about: 'Samma lappar tre gånger: förklara, säg ett ord, mima.', best: 'Bästa spelarna',
+    rules: [['Så spelar ni', ['Alla varv spelas med samma lappar, så lyssna även när det inte är er tur.', 'Varv ett: förklara ordet fritt, men säg inte själva ordet.', 'Varv två: säg bara ett enda ord.', 'Varv tre: mima.', 'Varje rätt lapp ger 1 poäng. Lappar som hoppas över hamnar sist i högen.', 'När högen är tom börjar nästa varv. Den som tömde den spelar vidare med tiden som är kvar.']]]
+  },
+  headsup: {
+    name: 'Heads Up', group: 'Lagspel', start: 'setup', about: 'Gissa ordet på din egen panna.', best: 'Bästa gissarna',
+    rules: [['Så spelar ni', ['Den som gissar håller mobilen liggande mot pannan med skärmen utåt.', 'Laget ger ledtrådar, men får inte säga ordet.', 'Luta skärmen mot golvet när du gissar rätt och mot taket för att hoppa över.', 'Varje rätt ord ger 1 poäng.', 'På iPhone behöver du trycka på Tillåt när mobilen frågar om rörelse. Annars finns knappar på skärmen.']]]
+  },
+  sjung: {
+    name: 'Sjung vidare', group: 'Lagspel', start: 'song', about: 'Ett lag börjar på låten, det andra tar över.',
+    rules: [['Så spelar ni', ['Dela upp er i två lag. Det ena laget har mobilen och får en låt.', 'Sjung början av låten eller refrängen och tystna sedan mitt i.', 'Det andra laget ska sjunga fortsättningen.', 'Klarar de det inte dricker de 3 straffklunkar.', 'Sedan får det andra laget mobilen och nästa låt.', 'Osäkra på texten? Tryck på Sök upp texten.', FAIR]]]
+  },
+  fragor: {
+    name: '200 frågor', group: 'Drickspel, 18+', start: 'question', adult: true, about: 'Säg en siffra och svara på frågan.',
+    rules: [['Så spelar ni', ['En person i taget säger en siffra mellan 1 och ' + QUESTIONS.length + '.', 'Läs upp frågan. Personen svarar ärligt.', 'Vill personen inte svara blir det 5 straffklunkar.', 'Är siffran redan tagen blir det 3 straffklunkar och en ny siffra.', FAIR]]]
+  },
+  picolo: {
+    name: 'Picolo', group: 'Drickspel, 18+', start: 'card', adult: true, about: 'Frågor, uppdrag och regler med era namn.',
+    rules: [['Så spelar ni', ['Skriv in alla som är med.', 'Läs upp ett kort i taget och gör det som står, eller drick straffklunkarna.', 'Gröna kort är regler som gäller tills spelet säger att de är slut.', 'Spelet är slut efter ungefär 35 kort.', FAIR]]]
+  },
+  paranoia: {
+    name: 'Paranoia', group: 'Drickspel, 18+', about: 'Alla hör svaret, men bara en hör frågan.',
+    rules: [
+      ['Så spelar ni', ['Sätt er i en ring.', 'Viska en fråga till personen på din högra sida.', 'Personen svarar högt, så att alla hör svaret men inte frågan.', 'Är någon nyfiken på frågan måste den dricka för att få veta den.', 'Sedan viskar den som svarade en fråga till nästa person.']],
+      ['Variant: Personparanoia', ['Svaret måste vara namnet på någon i rummet, och personen ska pekas ut.', 'Vill du veta varför just du blev utpekad? Drick.']],
+      ['Tänk på', [FAIR]]
+    ]
+  },
+  titanic: {
+    name: 'Titanic', group: 'Drickspel, 18+', about: 'Sänk inte det flytande shotglaset.',
+    rules: [
+      ['Ni behöver', ['Ett stort glas, till exempel en ölsejdel, med dryck i.', 'Ett shotglas.', 'En öl eller annan dryck per person.']],
+      ['Så spelar ni', ['Ställ shotglaset försiktigt i det stora glaset så att det flyter.', 'Turas om att hälla lite av er dryck i shotglaset.', 'Den som får shotglaset att sjunka förlorar omgången.', 'Förloraren dricker det som finns i båda glasen.']],
+      ['Varianter', ['Ha sprit i shotglaset för en större utmaning. Håll då mängden liten.', 'Bestäm straffet efter hur mycket som fanns i shotglaset när det sjönk.']],
+      ['Tänk på', [FAIR]]
+    ]
+  }
+};
+const ROUNDS = [
+  { name: 'Förklara', doing: 'förklarar', rule: 'Beskriv ordet hur du vill, men säg inte själva ordet eller delar av det.' },
+  { name: 'Ett ord', doing: 'säger ett ord', rule: 'Säg bara ett enda ord per lapp. Laget får gissa hur många gånger som helst.' },
+  { name: 'Mima', doing: 'mimar', rule: 'Inga ord och inga ljud.' }
+];
+const COUNTDOWN = 5; // sekunder att få upp mobilen till pannan
+
 const newState = () => ({
-  phase: 'setup',
+  phase: 'hub', game: 'charader',
   draft: [{ name: 'Lag 1', players: '' }, { name: 'Lag 2', players: '' }],
-  cats: Object.keys(WORDS), secs: 60,
-  teams: [], turn: 0, ending: false, used: [], log: []
+  cats: Object.keys(WORDS), secs: 60, count: 30,
+  teams: [], turn: 0, ending: false, used: [], log: [],
+  // Tre varv: words är alla lappar, pile de som är kvar i varvet, carry tid (ms) som spelaren tar med sig.
+  words: [], pile: [], round: 0, left: 0, carry: 0,
+  lang: 'Blandat', song: null, singer: 1,  // Sjung vidare
+  asked: [], last: 0,                      // 200 frågor: lästa nummer och senaste numret
+  names: '', deck: [], at: 0               // Picolo
 });
+
+const parseNames = text => text.split(/[\n,]/).map(n => n.trim()).filter(Boolean);
+
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Tar n saker ur listan all som inte har använts under kvällen.
+function take(s, all, n) {
+  let pool = all.filter(x => !s.used.includes(x.w));
+  if (pool.length < n) { // Räcker inte: börja om, men inte med det som nyss visades.
+    const last = s.used.at(-1);
+    s.used = s.used.filter(w => !all.some(x => x.w === w));
+    pool = all.filter(x => x.w !== last);
+  }
+  const taken = shuffle(pool).slice(0, n);
+  s.used.push(...taken.map(x => x.w));
+  return taken;
+}
+const pick = (s, n) => take(s, s.cats.flatMap(c => WORDS[c].map(w => ({ w, c }))), n);
+
+function nextSong(s) {
+  s.song = take(s, SONGS[s.lang] || Object.values(SONGS).flat(), 1)[0];
+  s.singer = 1 - s.singer;
+}
+
+// Returnerar 'ny', 'tagen' eller 'ogiltig'.
+function ask(s, n) {
+  if (!Number.isInteger(n) || n < 1 || n > QUESTIONS.length) return 'ogiltig';
+  if (s.asked.includes(n)) return 'tagen';
+  s.asked.push(n);
+  s.last = n;
+  return 'ny';
+}
+
+// Utan egna namn i Picolo används spelarna från lagen.
+const picoloNames = s => parseNames(s.names || s.draft.map(d => d.players).join('\n'));
+
+// Returnerar ett felmeddelande, eller null när kortleken är klar.
+function newDeck(s) {
+  const names = shuffle(picoloNames(s));
+  if (names.length < 2) return 'Skriv in minst två namn.';
+  let turn = 0;
+  const cast = () => { // Alla blir {a} lika ofta.
+    const i = turn++ % names.length;
+    const j = (i + 1 + Math.floor(Math.random() * (names.length - 1))) % names.length;
+    return text => text.replaceAll('{a}', names[i]).replaceAll('{b}', names[j]);
+  };
+  const from = (list, n) => take(s, list.map(w => ({ w })), n).map(x => x.w);
+  // Fråga 38 är en regel och passar inte som fråga.
+  const questions = from(QUESTIONS.filter((_, i) => i + 1 !== 38), 11)
+    .map(q => ({ kind: 'Fråga', text: cast()('{a}: ') + q, foot: 'Svara eller drick 5 klunkar.' }));
+  const cards = shuffle([...questions, ...from(PROMPTS, 15).map(p => ({ kind: 'Uppdrag', text: cast()(p) }))])
+    .map((card, i) => ({ ...card, at: i }));
+  from(VIRUS, 4).forEach((v, i) => {
+    const fill = cast(), [begin, end] = v.split('|').map(fill), at = 1.5 + i * 6 + Math.floor(Math.random() * 3);
+    cards.push({ kind: 'Regel', text: begin, foot: 'Gäller tills spelet säger till.', at });
+    cards.push({ kind: 'Regeln är slut', text: end, at: at + 5.2 + Math.floor(Math.random() * 3) });
+  });
+  s.deck = cards.sort((a, b) => a.at - b.at);
+  s.at = 0;
+  return null;
+}
 
 // Returnerar ett felmeddelande, eller null när spelet har startat.
 function newGame(s) {
   const teams = s.draft.map((d, i) => ({
     name: d.name.trim() || 'Lag ' + (i + 1),
-    players: d.players.split(/[\n,]/).map(n => n.trim()).filter(Boolean).map(name => ({ name, pts: 0, turns: 0 }))
+    players: parseNames(d.players).map(name => ({ name, pts: 0, turns: 0 }))
   }));
   const small = teams.find(t => t.players.length < 2);
-  if (small) return small.name + ' behöver minst två spelare: en som mimar och en som gissar.';
+  if (small) return small.name + ' behöver minst två spelare, så att någon kan gissa.';
   if (!s.cats.length) return 'Välj minst en kategori.';
-  Object.assign(s, { teams, turn: 0, ending: false, log: [], phase: 'ready' });
+  Object.assign(s, { teams, turn: 0, ending: false, log: [], round: 0, left: 0, carry: 0, phase: 'ready' });
+  if (s.game === 'varv') {
+    s.words = pick(s, s.count);
+    s.pile = shuffle(s.words);
+  }
   return null;
 }
 
@@ -216,45 +830,67 @@ function current(s) {
 }
 
 function draw(s) {
-  const all = s.cats.flatMap(c => WORDS[c].map(w => ({ w, c })));
-  let pool = all.filter(x => !s.used.includes(x.w));
-  if (!pool.length) { // Alla ord använda: börja om, men inte med ordet som nyss visades.
-    const last = s.used.at(-1);
-    s.used = s.used.filter(w => !all.some(x => x.w === w));
-    pool = all.filter(x => x.w !== last);
-  }
-  s.word = pool[Math.floor(Math.random() * pool.length)];
-  s.used.push(s.word.w);
+  s.word = s.game === 'varv' ? s.pile[0] : pick(s, 1)[0];
   s.seen = false;
 }
 
 function startTurn(s, now) {
-  Object.assign(s, { phase: 'play', log: [], endsAt: now + s.secs * 1000 });
+  const wait = s.game === 'headsup' ? COUNTDOWN * 1000 : 0;
+  Object.assign(s, { phase: 'play', log: [], left: 0, endsAt: now + wait + (s.carry || s.secs * 1000) });
   draw(s);
+}
+
+// En överhoppad lapp i Tre varv kan komma tillbaka samma tur, därför uppdateras en befintlig rad.
+function note(s, ok) {
+  const row = s.log.find(x => x.w === s.word.w);
+  if (row) row.ok = ok;
+  else s.log.push({ w: s.word.w, ok });
 }
 
 function answer(s, ok) {
   if (!s.seen) return; // Stoppar dubbeltryck: ett ord som ingen sett kan inte ge poäng.
-  s.log.push({ w: s.word.w, ok });
+  note(s, ok);
+  if (s.game === 'varv') {
+    s.pile.shift();
+    if (!ok) s.pile.push(s.word);
+  }
   draw(s);
 }
 
-function endTurn(s) {
-  if (s.seen) s.log.push({ w: s.word.w, ok: false });
-  else s.used.pop(); // Osett ord går tillbaka i högen.
+function endTurn(s, now) {
+  if (s.seen) note(s, false);
+  else if (s.game !== 'varv') s.used.pop(); // Osett ord går tillbaka i högen.
+  if (s.game === 'varv' && !s.pile.length) s.left = Math.max(0, s.endsAt - now);
   s.phase = 'review';
 }
 
 const logPts = s => s.log.filter(x => x.ok).length;
 const roundDone = s => s.turn % s.teams.length === 0;
+const started = s => Boolean(s.turn || s.round || s.carry);
+
+// Lägger tillbaka missade lappar och tar bort klarade, även efter rättning i listan.
+function syncPile(s) {
+  const ok = new Map(s.log.map(x => [x.w, x.ok]));
+  const inPile = new Set(s.pile.map(x => x.w));
+  s.pile = shuffle(s.words.filter(x => ok.has(x.w) ? !ok.get(x.w) : inPile.has(x.w)));
+}
 
 function saveTurn(s) {
   const { player } = current(s);
   player.pts += logPts(s);
-  player.turns++;
-  s.turn++;
+  if (!s.carry) player.turns++;
+  s.carry = 0;
+  if (s.game === 'varv') {
+    syncPile(s);
+    if (!s.pile.length) {
+      s.round++;
+      s.pile = shuffle(s.words);
+    }
+    if (s.left >= 5000 && s.round < ROUNDS.length) s.carry = s.left; // Den som tömde högen spelar vidare.
+  }
+  if (!s.carry) s.turn++;
   s.log = [];
-  s.phase = s.ending && roundDone(s) ? 'final' : 'ready';
+  s.phase = s.round === ROUNDS.length || (s.ending && roundDone(s)) ? 'final' : 'ready';
 }
 
 function toggleEnd(s) {
@@ -264,13 +900,21 @@ function toggleEnd(s) {
 
 // Avbryter direkt. En påbörjad tur räknas inte, och spelaren får göra om den om spelet fortsätter.
 function abort(s) {
-  if (s.phase === 'play' && !s.seen) s.used.pop();
-  Object.assign(s, { log: [], ending: false, phase: s.turn ? 'final' : 'setup' });
+  if (s.phase === 'play') {
+    if (s.game === 'varv') {
+      s.log.forEach(x => x.ok = false);
+      syncPile(s);
+    } else if (!s.seen) s.used.pop();
+  }
+  Object.assign(s, { log: [], ending: false, phase: started(s) ? 'final' : 'setup' });
 }
+
+// Hur mycket skärmen pekar uppåt: 1 mot taket, 0 rakt fram, -1 mot golvet. Samma svar åt vilket håll mobilen än hålls.
+const facingUp = (beta, gamma) => Math.cos(beta * Math.PI / 180) * Math.cos(gamma * Math.PI / 180);
 
 const teamPts = t => t.players.reduce((sum, p) => sum + p.pts, 0);
 const rankTeams = s => s.teams.map(t => ({ name: t.name, pts: teamPts(t) })).sort((a, b) => b.pts - a.pts);
-// Snitt per tur, eftersom spelare i små lag hinner mima fler gånger.
+// Snitt per tur, eftersom spelare i små lag får fler turer.
 const rankPlayers = s => s.teams
   .flatMap(t => t.players.map(p => ({ ...p, team: t.name, avg: p.pts / p.turns })))
   .filter(p => p.turns)
@@ -290,15 +934,69 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 let held = null;    // pointerId, eller 'key', medan ordet hålls framme
 let lockUntil = 0;  // spärrar tryck precis när tiden tar slut
 let audio, wakeLock, ticker;
+let flash = null;   // timer medan "Rätt!" eller "Hoppar över" visas i Heads Up
+let armed = false;  // mobilen måste ha hållits upprätt innan en lutning räknas
 
 const teamRows = () => {
   const teams = rankTeams(S);
   return `<ol class="rows">${teams.map(t => `<li class="row ${t.pts && t.pts === teams[0].pts ? 'first' : ''}"><span>${esc(t.name)}</span><b>${t.pts} p</b></li>`).join('')}</ol>`;
 };
 
+const radios = (name, values, unit) => `<div class="choices">${values.map(n => `<label class="choice"><input type="radio" name="${name}" value="${n}" ${S[name] === n ? 'checked' : ''}><span>${n} ${unit}</span></label>`).join('')}</div>`;
+
 const screens = {
+  hub: () => `
+    <header class="stack"><h1 tabindex="-1">Vad ska ni spela?</h1></header>
+    ${[...new Set(Object.values(GAMES).map(g => g.group))].map(group => `<section class="stack"><h2>${group}</h2>
+      ${Object.values(GAMES).map((g, i) => g.group === group ? `<button class="game" data-do="pickGame" data-i="${i}"><strong>${g.name}</strong><span>${g.about}</span></button>` : '').join('')}</section>`).join('')}`,
+
+  rules: () => {
+    const g = GAMES[S.game];
+    const extra = {
+      sjung: () => `<fieldset><legend>Låtar</legend>${radios('lang', ['Blandat', 'Svenska', 'Engelska'], '')}</fieldset>`,
+      picolo: () => `<label class="field">Spelare, en per rad<textarea name="names" rows="4" autocapitalize="words" autocomplete="off" spellcheck="false">\n${esc(picoloNames(S).join('\n'))}</textarea></label>`
+    }[S.game];
+    return `
+    <header class="stack"><button class="link" data-do="hub">Alla spel</button><h1 tabindex="-1">${g.name}</h1></header>
+    ${g.rules.map(([title, rows]) => `<section class="stack rules"><h2>${title}</h2><ul>${rows.map(r => `<li>${r}</li>`).join('')}</ul></section>`).join('')}
+    ${extra ? extra() : ''}
+    <p class="error" role="alert"></p>
+    ${g.start ? `<button class="btn accent" data-do="begin">${g.adult ? 'Alla har fyllt 18, börja' : 'Börja'}</button>` : ''}`;
+  },
+
+  song: () => {
+    const team = i => esc(S.draft[i].name.trim() || 'Lag ' + (i + 1));
+    return `
+    <button class="link" data-do="hub">Alla spel</button>
+    <h1 tabindex="-1">${team(S.singer)} börjar sjunga</h1>
+    <div class="sheet"><div class="text">${esc(S.song.w)}</div><p>${esc(S.song.artist)}</p>
+      <a href="https://www.google.com/search?q=${encodeURIComponent(`${S.song.w} ${S.song.artist} text lyrics`)}" target="_blank" rel="noopener">Sök upp texten</a></div>
+    <p>Tystna mitt i. ${team(1 - S.singer)} sjunger vidare, eller dricker 3 klunkar.</p>
+    <button class="btn accent" data-do="nextSong">Nästa låt</button>`;
+  },
+
+  question: () => `
+    <button class="link" data-do="hub">Alla spel</button>
+    <header class="stack"><h1 tabindex="-1">Säg en siffra</h1><p class="muted">${S.asked.length} av ${QUESTIONS.length} frågor är lästa.</p></header>
+    <form><label class="field">Mellan 1 och ${QUESTIONS.length}<input name="number" type="text" inputmode="numeric" autocomplete="off" maxlength="3"></label><button class="btn accent">Visa frågan</button></form>
+    <p class="error" role="alert"></p>
+    ${S.last ? `<div class="sheet"><h2>Fråga ${S.last}</h2><div class="text">${esc(QUESTIONS[S.last - 1])}</div><p>Svara eller drick 5 klunkar.</p></div>` : ''}
+    ${S.asked.length ? '<button class="link push" data-do="resetQuestions">Börja om med alla frågor</button>' : ''}`,
+
+  card: () => {
+    const card = S.deck[S.at];
+    if (!card) return `
+    <header class="stack"><h1 tabindex="-1">Slut på kort!</h1><p>Alla regler är upphävda. Skål för er!</p></header>
+    <button class="btn accent" data-do="begin">Spela igen</button>
+    <button class="btn outline" data-do="hub">Alla spel</button>`;
+    return `
+    <div class="top"><p class="muted">Kort ${S.at + 1} av ${S.deck.length}</p><button class="link" data-do="hub">Alla spel</button></div>
+    <div class="sheet ${{ 'Uppdrag': 'uppdrag', 'Regel': 'regel', 'Regeln är slut': 'regel' }[card.kind] || ''}" aria-live="polite"><h2>${card.kind}</h2><div class="text">${esc(card.text)}</div>${card.foot ? `<p>${card.foot}</p>` : ''}</div>
+    <button class="btn solid" data-do="nextCard">Nästa</button>`;
+  },
+
   setup: () => `
-    <header class="stack"><h1 tabindex="-1">Charader</h1><p class="muted">Dela upp er i lag och turas om att mima. Ni behöver bara en mobil.</p></header>
+    <header class="stack"><button class="link" data-do="rules">Så funkar spelet</button><h1 tabindex="-1">${GAMES[S.game].name}</h1><p class="muted">${GAMES[S.game].about}</p></header>
     ${S.draft.map((t, i) => `
       <section class="team" aria-label="Lag ${i + 1}">
         <label class="field">Lagnamn<input data-draft="${i}" data-key="name" value="${esc(t.name)}" maxlength="24" autocomplete="off"></label>
@@ -309,38 +1007,54 @@ const screens = {
     <fieldset><legend>Kategorier</legend><div class="choices">
       ${Object.keys(WORDS).map(c => `<label class="choice"><input type="checkbox" name="cat" value="${esc(c)}" ${S.cats.includes(c) ? 'checked' : ''}><span>${esc(c)}</span></label>`).join('')}
     </div></fieldset>
-    <fieldset><legend>Tid per tur</legend><div class="choices">
-      ${[30, 60, 90].map(n => `<label class="choice"><input type="radio" name="secs" value="${n}" ${S.secs === n ? 'checked' : ''}><span>${n} sek</span></label>`).join('')}
-    </div></fieldset>
+    ${S.game === 'varv' ? `<fieldset><legend>Antal lappar</legend>${radios('count', [20, 30, 40], 'lappar')}</fieldset>` : ''}
+    <fieldset><legend>Tid per tur</legend>${radios('secs', [30, 60, 90], 'sek')}</fieldset>
     <p class="error" role="alert"></p>
     <button class="btn accent" data-do="newGame">Starta spelet</button>`,
 
   ready: () => {
     const { team, player } = current(S);
     const left = S.teams.length - S.turn % S.teams.length;
+    const secs = Math.ceil(S.carry / 1000) || S.secs;
+    const name = esc(player.name), gang = esc(team.name), round = ROUNDS[S.round];
+    const intro = {
+      charader: () => `<h1 tabindex="-1">${name}, din tur att mima!</h1><p class="muted">${gang} gissar. Håll in lappen för att se ordet. När du släpper göms det igen.</p>`,
+      varv: () => `<h1 tabindex="-1">${S.carry ? `${name}, du har tid kvar!` : `${name}, din tur!`}</h1><h2>Varv ${S.round + 1} av 3: ${round.name}</h2><p>${round.rule}</p><p class="muted">${gang} gissar. ${S.pile.length} av ${S.words.length} lappar kvar i varvet.</p>`,
+      headsup: () => `<h1 tabindex="-1">${name}, din tur att gissa!</h1><p>Håll mobilen liggande mot pannan med skärmen utåt. Luta skärmen mot golvet för rätt och mot taket för att hoppa över.</p><p class="muted">${gang} ger ledtrådar, men får inte säga ordet.</p>`
+    }[S.game]();
+    const end = !started(S) ? '<button class="link" data-do="editTeams">Ändra lag</button>'
+      : S.game === 'varv' ? '<button class="link" data-do="abort">Avsluta spelet</button>'
+      : `<button class="link" data-do="toggleEnd">${S.ending ? 'Fortsätt spela ändå' : 'Avsluta spelet'}</button>${S.ending ? '<button class="link" data-do="abort">Avsluta direkt</button>' : ''}`;
     return `
-    <header class="stack"><h1 tabindex="-1">${esc(player.name)}, din tur att mima!</h1><p class="muted">${esc(team.name)} gissar. Håll in lappen för att se ordet. När du släpper göms det igen.</p></header>
-    <button class="btn accent" data-do="startTurn">Starta ${S.secs} sekunder</button>
-    ${S.turn ? `<section class="stack"><h2>Ställning</h2>${teamRows()}</section>` : ''}
+    <header class="stack">${intro}</header>
+    <button class="btn accent" data-do="startTurn">Starta ${secs} sekunder</button>
+    ${started(S) ? `<section class="stack"><h2>Ställning</h2>${teamRows()}</section>` : ''}
     <div class="stack push">
       ${S.ending ? `<p>Sista rundan: ${left} ${left === 1 ? 'tur' : 'turer'} kvar, så att alla lag får lika många.</p>` : ''}
-      ${S.turn ? `<button class="link" data-do="toggleEnd">${S.ending ? 'Fortsätt spela ändå' : 'Avsluta spelet'}</button>${S.ending ? '<button class="link" data-do="abort">Avsluta direkt</button>' : ''}` : '<button class="link" data-do="editTeams">Ändra lag</button>'}
+      ${end}
     </div>`;
   },
 
   play: () => {
     const { team, player } = current(S);
+    const answers = '<button class="btn outline" data-do="skip">Hoppa över</button><button class="btn solid" data-do="correct">Rätt</button>';
+    if (S.game === 'headsup') return `
+    <div class="board">
+      <div class="top"><p>${esc(player.name)} gissar</p><button class="link" data-do="abort">Avbryt</button><div class="time" role="timer"></div></div>
+      <div class="big"></div>
+      <div class="answers">${answers}</div>
+    </div>`;
     return `
-    <div class="top"><p>${esc(player.name)} mimar<br><span class="muted">${esc(team.name)}</span></p><button class="link" data-do="abort">Avbryt</button><div class="time" role="timer"></div></div>
+    <div class="top"><p>${esc(player.name)} ${S.game === 'varv' ? ROUNDS[S.round].doing : 'mimar'}<br><span class="muted">${esc(team.name)}</span></p><button class="link" data-do="abort">Avbryt</button><div class="time" role="timer"></div></div>
     <button class="slip" aria-label="Håll in för att se ordet">
       <span class="word"><strong></strong><span></span></span>
       <span class="flap">Håll in för att se ordet<small>Släpp så göms det</small></span>
     </button>
-    <div class="answers"><button class="btn outline" data-do="skip">Hoppa över</button><button class="btn solid" data-do="correct">Rätt</button></div>`;
+    <div class="answers">${answers}</div>`;
   },
 
   review: () => `
-    <header class="stack"><h1 tabindex="-1">Tiden är ute!</h1><p>${esc(current(S).player.name)} får ${logPts(S)} poäng.</p>${S.log.length ? '<p class="muted">Blev något fel? Tryck på ordet för att ändra.</p>' : ''}</header>
+    <header class="stack"><h1 tabindex="-1">${S.left ? 'Högen är slut!' : 'Tiden är ute!'}</h1><p>${esc(current(S).player.name)} får ${logPts(S)} poäng.</p>${S.log.length ? '<p class="muted">Blev något fel? Tryck på ordet för att ändra.</p>' : ''}</header>
     <div class="rows">${S.log.map((x, i) => `<button class="row" data-do="fix" data-i="${i}" aria-pressed="${x.ok}"><span>${esc(x.w)}</span><b>${x.ok ? 'Rätt' : 'Missat'}</b></button>`).join('') || '<p class="muted">Inga ord hanns med den här gången.</p>'}</div>
     <button class="btn accent push" data-do="saveTurn">Spara poängen</button>`,
 
@@ -351,12 +1065,13 @@ const screens = {
     return `
     <header><h1 tabindex="-1">${esc(best.length > 1 ? 'Oavgjort mellan ' + best.slice(0, -1).join(', ') + ' och ' + best.at(-1) : best[0] + ' vann!')}</h1></header>
     <section class="stack"><h2>Lagen</h2>${teamRows()}</section>
-    <section class="stack"><h2>Bästa mimarna</h2><p class="muted">Sorterat på poäng i snitt per tur.</p>
+    <section class="stack"><h2>${GAMES[S.game].best}</h2><p class="muted">Sorterat på poäng i snitt per tur.</p>
       <ol class="rows">${players.map(p => `<li class="row ${p.pts && p.avg === players[0].avg ? 'first' : ''}"><span>${esc(p.name)}<small>${esc(p.team)}, ${p.pts} p på ${p.turns} ${p.turns === 1 ? 'tur' : 'turer'}</small></span><b>${p.avg.toLocaleString('sv-SE', { maximumFractionDigits: 1 })}</b></li>`).join('')}</ol>
     </section>
     <div class="stack push">
       <button class="btn accent" data-do="newGame">Spela igen från noll</button>
-      <button class="btn outline" data-do="resume">Fortsätt det här spelet</button>
+      ${S.round < ROUNDS.length ? '<button class="btn outline" data-do="resume">Fortsätt det här spelet</button>' : ''}
+      <button class="btn outline" data-do="hub">Byt spel</button>
       <button class="link" data-do="editTeams">Ändra lag</button>
     </div>`;
   }
@@ -365,11 +1080,51 @@ const screens = {
 function render(moved = true) {
   held = null;
   clearInterval(ticker);
+  clearTimeout(flash);
+  flash = null;
   main.className = S.phase + (moved ? ' enter' : '');
   main.innerHTML = screens[S.phase]();
   if (moved) { scrollTo(0, 0); $('h1')?.focus({ preventScroll: true }); }
-  if (S.phase === 'play') { paintWord(); tick(); if (S.phase === 'play') ticker = setInterval(tick, 200); }
+  if (S.phase === 'play') { paint(); tick(); if (S.phase === 'play') ticker = setInterval(tick, 200); }
   save();
+}
+
+const paint = () => S.game === 'headsup' ? paintBoard() : paintWord();
+
+// Heads Up: nedräkning, sedan ordet stort över hela skärmen.
+function paintBoard() {
+  const wait = Math.ceil((S.endsAt - Date.now()) / 1000) - S.secs;
+  if (wait <= 0 && !S.seen) { S.seen = true; save(); }
+  $('.board').className = 'board';
+  $('.answers').classList.toggle('hidden', wait > 0);
+  showBig(wait > 0 ? 'Mobilen mot pannan! ' + wait : S.word.w);
+}
+
+function showBig(text) {
+  const big = $('.big');
+  big.textContent = text;
+  for (let size = 36; size >= 8; size -= 2) {
+    big.style.fontSize = size + 'cqb';
+    if (big.scrollWidth <= big.clientWidth && big.scrollHeight <= big.clientHeight) break;
+  }
+}
+
+function react(ok) {
+  if (!S.seen || flash) return;
+  answer(S, ok);
+  tone(ok ? 1046 : 294, 0, .18); // Den som gissar ser inte skärmen.
+  $('.board').className = 'board ' + (ok ? 'right' : 'skip');
+  $('.answers').classList.add('hidden');
+  showBig(ok ? 'Rätt!' : 'Hoppar över');
+  flash = setTimeout(() => { flash = null; paintBoard(); }, 700);
+  save();
+}
+
+function onTilt(e) {
+  if (e.beta === null || S.phase !== 'play' || S.game !== 'headsup') return;
+  const up = facingUp(e.beta, e.gamma);
+  if (Math.abs(up) < .45) armed = true;
+  else if (armed && Math.abs(up) > .75) { armed = false; react(up < 0); }
 }
 
 // Ordet finns bara på sidan medan någon håller in lappen.
@@ -386,19 +1141,28 @@ function paintWord() {
 function release(id) {
   if (held === null || (id !== undefined && id !== held)) return;
   held = null;
-  if (S.phase === 'play') paintWord();
+  if (S.phase === 'play' && S.game !== 'headsup') paintWord();
 }
 
 function tick() {
   const left = Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000));
+  if (S.game === 'headsup' && !S.seen && !flash) {
+    paintBoard();
+    if (S.seen) startSound();
+  }
   if (left) {
+    if (S.game === 'headsup' && left > S.secs) return;
     if ($('.time').textContent === String(left)) return;
     $('.time').textContent = left;
     if (left <= 10) tone(880, 0, .08);
     $('.time').classList.toggle('low', left <= 10);
     return;
   }
-  endTurn(S);
+  finishTurn();
+}
+
+function finishTurn() {
+  endTurn(S, Date.now());
   [660, 660, 440].forEach((freq, i) => tone(freq, i * .25, i === 2 ? .7 : .2));
   sleepOk();
   lockUntil = Date.now() + 700;
@@ -417,6 +1181,8 @@ function tone(freq, delay, length) {
   osc.stop(t + length);
 }
 
+const startSound = () => [523, 784].forEach((freq, i) => tone(freq, i * .15, i ? .4 : .15));
+
 function sleepOk() {
   wakeLock?.release().catch(() => {});
   wakeLock = null;
@@ -427,18 +1193,54 @@ async function keepAwake() {
 }
 
 const actions = {
+  hub() { S.phase = 'hub'; render(); },
+  pickGame(i) { S.game = Object.keys(GAMES)[i]; this.rules(); },
+  rules() { S.phase = 'rules'; render(); },
+  begin() {
+    if (S.game === 'picolo') {
+      const error = newDeck(S);
+      if (error) { $('.error').textContent = error; return; }
+    }
+    if (S.game === 'sjung') nextSong(S);
+    S.phase = GAMES[S.game].start;
+    render();
+  },
+  nextSong() { nextSong(S); lockUntil = Date.now() + 400; render(); },
+  nextCard() { S.at++; lockUntil = Date.now() + 400; render(); }, // Spärren hindrar att ett dubbeltryck hoppar över ett kort.
+  resetQuestions() {
+    if (!confirm('Börja om? Då går alla nummer att välja igen.')) return;
+    S.asked = [];
+    S.last = 0;
+    render();
+  },
   addTeam() { S.draft.push({ name: 'Lag ' + (S.draft.length + 1), players: '' }); render(false); [...main.querySelectorAll('textarea')].at(-1).focus(); },
   removeTeam(i) { S.draft.splice(i, 1); render(false); },
   newGame() { const error = newGame(S); if (error) $('.error').textContent = error; else render(); },
   editTeams() { S.phase = 'setup'; render(); },
-  startTurn() {
-    try { audio ??= new AudioContext(); audio.resume(); } catch {} // Ljud får bara startas av ett tryck.
+  async startTurn() {
+    try { // Ljud får bara startas av ett tryck, och är redo först när resume är klar.
+      audio ??= new AudioContext();
+      audio.resume().then(() => { if (S.game !== 'headsup') startSound(); }); // Heads Up låter först efter nedräkningen.
+    } catch {}
     keepAwake();
+    if (S.game === 'headsup') {
+      try { await DeviceOrientationEvent.requestPermission?.(); } catch {} // iPhone frågar. Vid nej finns knapparna.
+      addEventListener('deviceorientation', onTilt);
+      armed = false;
+      if (S.phase !== 'ready') return; // Dubbeltryck medan frågan visades.
+    }
     startTurn(S, Date.now());
     render();
   },
-  correct() { answer(S, true); paintWord(); save(); },
-  skip() { answer(S, false); paintWord(); save(); },
+  correct() { this.reply(true); },
+  skip() { this.reply(false); },
+  reply(ok) {
+    if (S.game === 'headsup') return react(ok);
+    answer(S, ok);
+    if (S.game === 'varv' && !S.pile.length) return finishTurn();
+    paintWord();
+    save();
+  },
   fix(i) { S.log[i].ok = !S.log[i].ok; render(false); main.querySelectorAll('.row')[i].focus(); },
   saveTurn() { saveTurn(S); render(); },
   abort() {
@@ -458,9 +1260,18 @@ main.addEventListener('click', e => {
 main.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.draft) S.draft[el.dataset.draft][el.dataset.key] = el.value;
-  else if (el.name === 'secs') S.secs = Number(el.value);
+  else if (el.name === 'secs' || el.name === 'count') S[el.name] = Number(el.value);
+  else if (el.name === 'lang' || el.name === 'names') S[el.name] = el.value;
   else if (el.name === 'cat') S.cats = [...main.querySelectorAll('[name=cat]:checked')].map(x => x.value);
   save();
+});
+
+main.addEventListener('submit', e => {
+  e.preventDefault();
+  const n = Number(e.target.elements.number.value), result = ask(S, n);
+  if (result === 'ny') return render();
+  $('.error').textContent = result === 'tagen' ? `${n} är redan tagen. Drick 3 klunkar och säg en ny siffra.` : `Säg en siffra mellan 1 och ${QUESTIONS.length}.`;
+  e.target.elements.number.select();
 });
 
 main.addEventListener('pointerdown', e => {
@@ -481,6 +1292,7 @@ document.addEventListener('keyup', () => release('key'));
 main.addEventListener('contextmenu', e => { if (e.target.closest('.slip')) e.preventDefault(); });
 main.addEventListener('touchstart', e => { if (e.target.closest('.slip')) e.preventDefault(); }, { passive: false });
 addEventListener('blur', () => release());
+addEventListener('resize', () => { if (S.phase === 'play' && S.game === 'headsup' && !flash) paintBoard(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) release();
   else if (S.phase === 'play') keepAwake();
