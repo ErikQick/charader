@@ -200,7 +200,7 @@ assert.equal(g.importLyrics({ lyrics: [] }, require('node:fs').readFileSync(__di
 // Impostor
 assert.equal(Object.keys(g.SECRETS).length, 25);
 for (const [c, list] of Object.entries(g.SECRETS)) {
-  assert(list.length >= 28, c + ' har bara ' + list.length);
+  assert(list.length >= 60, c + ' har bara ' + list.length);
   assert.equal(new Set(list.map(x => x.w.toLowerCase())).size, list.length, 'dubblett i ' + c);
   for (const x of list) assert(x.w && x.hint && x.w.trim() === x.w && !x.hint.includes('|') && !x.w.toLowerCase().split(' ').includes(x.hint.toLowerCase()), c + ': ' + x.w);
 }
@@ -234,7 +234,11 @@ imp.crew.forEach((p, i) => {
   assert.equal(card.w, p.imp ? 'Bedragare' : imp.secret.w);
   if (p.imp) {
     assert(card.c.endsWith(imp.secret.hint));
-    assert(!g.secretCard({ ...imp, impHint: 'Nej' }).c.includes(imp.secret.hint));
+    const help = (impHint, impSeesCat) => g.secretCard({ ...imp, impHint, impSeesCat }).c;
+    assert.equal(help('Ja', 'Nej'), 'Ledtråd: ' + imp.secret.hint);
+    assert.equal(help('Nej', 'Ja'), 'Kategori: ' + imp.secret.c);
+    assert.equal(help('Ja', 'Ja'), 'Kategori: ' + imp.secret.c + '. Ledtråd: ' + imp.secret.hint);
+    assert.match(help('Nej', 'Nej'), /inget ord/);
   }
   g.passOn(imp);
 });
