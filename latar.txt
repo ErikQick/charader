@@ -1,0 +1,14 @@
+# Egna låtar till Sjung vidare. Appen läser in filen varje gång sidan öppnas.
+#
+# Filen är offentlig. Lägg bara in texter som ni har skrivit själva eller som är fria att använda.
+#
+# Skriv varje låt på fyra rader, med en tom rad mellan låtarna.
+# Rader som börjar med # hoppas över, så exemplet här under räknas inte:
+#
+# Vårt band
+# Lördag i köket
+# Utelämnad: Klockan är tolv och kaffet är slut
+# Svar: men ingen av oss vill gå hem
+#
+# Skriv era låtar här under:
+

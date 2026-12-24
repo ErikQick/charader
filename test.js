@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8');
 const logic = html.match(/<script id="logic">([\s\S]*?)<\/script>/)[1];
-const g = new Function(logic + '; return { WORDS, QUESTIONS, SONGS, PROMPTS, VIRUS, GAMES, nextSong, splitLyrics, dots, addLyrics, importLyrics, ask, newDeck, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, facingUp, rankTeams, rankPlayers };')();
+const g = new Function(logic + '; return { WORDS, QUESTIONS, SONGS, PROMPTS, VIRUS, GAMES, nextSong, splitLyrics, dots, addLyrics, importLyrics, ownSongs, ask, newDeck, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, facingUp, rankTeams, rankPlayers };')();
 
 const all = Object.values(g.WORDS).flat();
 assert.equal(new Set(all).size, all.length, 'dubblett i ordlistan');
@@ -187,6 +187,15 @@ assert.deepEqual(g.importLyrics(im, ''), { count: 0, skipped: [] });
 // Artist och titel på samma rad, snedstreck blir radbrytning, och en låt som kompletteras senare i listan räknas inte som ofullständig
 assert.deepEqual(g.importLyrics(im, 'A – Låt\nBörjan: x\nB\nLåt\nUtelämnad: "ett / två / ______"\nSvar: tre'), { count: 1, skipped: [] });
 assert.deepEqual(im.lyrics.at(-1), { w: 'Låt', artist: 'B', parts: ['ett\ntvå', 'tre'] });
+
+// latar.txt: rader med # hoppas över, och båda källorna spelas utan dubbletter
+const both = { ...g.newState(), lang: 'Egna texter' }, found = { lyrics: [] };
+assert.deepEqual(g.importLyrics(found, '# Artist\n# Titel\nVi\nEtt\nUtelämnad: a\nSvar: b\n\nTvå\nUtelämnad: c\nSvar: d'), { count: 2, skipped: [] });
+both.file = found.lyrics;
+g.addLyrics(both, 'ett', 'min egen');
+assert.deepEqual(g.ownSongs(both).map(x => x.w + ' ' + x.parts[1]), ['Två d', 'ett egen']);
+assert.deepEqual([1, 2].map(() => { g.nextSong(both); return both.song.w; }).sort(), ['Två', 'ett']);
+assert.equal(g.importLyrics({ lyrics: [] }, require('node:fs').readFileSync(__dirname + '/latar.txt', 'utf8')).skipped.length, 0);
 
 // Picolo
 const p = g.newState();

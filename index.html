@@ -770,7 +770,7 @@ const newState = () => ({
   teams: [], turn: 0, ending: false, used: [], log: [],
   // Tre varv: words är alla lappar, pile de som är kvar i varvet, carry tid (ms) som spelaren tar med sig.
   words: [], pile: [], round: 0, left: 0, carry: 0,
-  lang: 'Blandat', song: null, singer: 1, lyrics: [], shown: false, // Sjung vidare: lyrics är texter som spelarna själva har lagt in
+  lang: 'Blandat', song: null, singer: 1, lyrics: [], file: [], shown: false, // Sjung vidare: lyrics är inklistrade i mobilen, file kommer från latar.txt
   asked: [], last: 0,                      // 200 frågor: lästa nummer och senaste numret
   names: '', deck: [], at: 0               // Picolo
 });
@@ -802,7 +802,9 @@ const pick = (s, n) => take(s, s.cats.flatMap(c => WORDS[c].map(w => ({ w, c }))
 
 const OWN = 'Egna texter';
 const allSongs = Object.values(SONGS).flat();
-const songPool = s => s.lang === OWN ? s.lyrics : SONGS[s.lang] || allSongs;
+// Finns samma titel på båda ställena gäller den som är inklistrad i mobilen.
+const ownSongs = s => [...s.file.filter(x => !s.lyrics.some(y => y.w.toLowerCase() === x.w.toLowerCase())), ...s.lyrics];
+const songPool = s => s.lang === OWN ? ownSongs(s) : SONGS[s.lang] || allSongs;
 
 // Första halvan sjungs av laget med mobilen, andra halvan göms. En enda rad delas mellan orden.
 function splitLyrics(text) {
@@ -840,7 +842,7 @@ function importLyrics(s, text) {
     } else skipped.push(song.name || 'en låt utan titel');
     song = null;
   };
-  for (const line of text.normalize('NFC').split('\n').map(x => x.trim()).filter(Boolean)) {
+  for (const line of text.normalize('NFC').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#'))) {
     const [, label, value] = line.match(/^(Början|Utelämnad|Svar)\s*:\s*(.*)$/i) || [];
     if (!label) { finish(); heads.push(...line.split(/\s+[-\u2013]\s+/)); continue; } // Artist och titel får stå på samma rad.
     if (heads.length || !song) {
@@ -1028,6 +1030,7 @@ let held = null;    // pointerId, eller 'key', medan ordet hålls framme
 let lockUntil = 0;  // spärrar tryck precis när tiden tar slut
 let audio, wakeLock, ticker;
 let flash = null;   // timer medan "Rätt!" eller "Hoppar över" visas i Heads Up
+let fileSkipped = []; // låtar i latar.txt som inte gick att läsa
 let armed = false;  // mobilen måste ha hållits upprätt innan en lutning räknas
 
 const teamRows = () => {
@@ -1046,7 +1049,7 @@ const screens = {
   rules: () => {
     const g = GAMES[S.game];
     const extra = {
-      sjung: () => `<fieldset><legend>Låtar</legend>${radios('lang', ['Blandat', 'Svenska', 'Engelska', OWN], '')}</fieldset><button class="btn outline" data-do="editLyrics">Lägg in refränger (${S.lyrics.length} sparade)</button>`,
+      sjung: () => `<fieldset><legend>Låtar</legend>${radios('lang', ['Blandat', 'Svenska', 'Engelska', OWN], '')}</fieldset><button class="btn outline" data-do="editLyrics">Lägg in refränger (${ownSongs(S).length} sparade)</button>`,
       picolo: () => `<label class="field">Spelare, en per rad<textarea name="names" rows="4" autocapitalize="words" autocomplete="off" spellcheck="false">\n${esc(picoloNames(S).join('\n'))}</textarea></label>`
     }[S.game];
     return `
@@ -1059,7 +1062,7 @@ const screens = {
 
   song: () => {
     const team = i => esc(S.draft[i].name.trim() || 'Lag ' + (i + 1));
-    const own = S.lyrics.find(x => x.w === S.song.w);
+    const own = ownSongs(S).find(x => x.w === S.song.w);
     const [first, rest] = own ? own.parts : [];
     return `
     <button class="link" data-do="hub">Alla spel</button>
@@ -1074,7 +1077,7 @@ const screens = {
 
   lyrics: () => `
     <button class="link" data-do="rules">Tillbaka</button>
-    <header class="stack"><h1 tabindex="-1">Lägg in refränger</h1><p class="muted">Texterna sparas bara i den här mobilen.</p></header>
+    <header class="stack"><h1 tabindex="-1">Lägg in refränger</h1><p class="muted">Texterna sparas bara i den här mobilen.${S.file.length ? ` Från latar.txt: ${S.file.length}.` : ''}</p>${fileSkipped.length ? `<p class="error">I latar.txt saknas något för: ${esc(fileSkipped.join(', '))}.</p>` : ''}</header>
     <form class="stack">
       <label class="field">Klistra in en hel lista<textarea name="list" rows="6" spellcheck="false" aria-describedby="listhelp"></textarea></label>
       <p class="muted" id="listhelp">Artist och titel, sedan Utelämnad: och Svar: på egna rader. Svaret göms i spelet.</p>
@@ -1399,7 +1402,7 @@ main.addEventListener('submit', e => {
     if (list) {
       const { count, skipped } = importLyrics(S, list.value);
       if (count) render(false);
-      $('.error').textContent = skipped.length ? `${count} sparade. Något saknas för: ${skipped.join(', ')}.` : count ? '' : 'Hittade inga låtar. Varje låt behöver Utelämnad: och Svar:.';
+      $('form .error').textContent = skipped.length ? `${count} sparade. Något saknas för: ${skipped.join(', ')}.` : count ? '' : 'Hittade inga låtar. Varje låt behöver Utelämnad: och Svar:.';
       return;
     }
     const error = addLyrics(S, title.value, text.value);
@@ -1438,6 +1441,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 render();
+
+// Utan nät ligger låtarna från förra gången kvar.
+fetch('latar.txt', { cache: 'no-cache' }).then(r => r.ok ? r.text() : Promise.reject()).then(text => {
+  const found = { lyrics: [] };
+  fileSkipped = importLyrics(found, text).skipped;
+  S.file = found.lyrics;
+  save();
+  if (S.phase === 'rules') render(false);
+}).catch(() => {});
 </script>
 </body>
 </html>
