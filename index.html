@@ -181,11 +181,14 @@ fieldset > legend { margin-bottom: var(--s2); }
 .sheet p { color: var(--slip-muted); }
 .sheet .text { color: inherit; font-size: 1.625rem; line-height: 1.25; font-weight: 700; }
 .sheet h2 { font-size: 1.0625rem; }
+.sheet .lyrics { color: inherit; font-size: 1.1875rem; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.sheet .dots { color: var(--slip-muted); }
 .sheet a { color: inherit; min-height: 2.75rem; display: inline-flex; align-items: center; justify-self: start; }
 .sheet.uppdrag { background: var(--accent); color: var(--on-accent); }
 .sheet.regel { background: var(--board-right); }
 .sheet.uppdrag p, .sheet.regel p { color: inherit; }
 main > .link { align-self: start; }
+form.stack { grid-template-columns: 1fr; }
 form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: var(--s1); }
 form input { min-height: var(--btn-height); }
 
@@ -725,7 +728,7 @@ const GAMES = {
   },
   sjung: {
     name: 'Sjung vidare', group: 'Lagspel', start: 'song', about: 'Ett lag börjar på låten, det andra tar över.',
-    rules: [['Så spelar ni', ['Dela upp er i två lag. Det ena laget har mobilen och får en låt.', 'Sjung början av låten eller refrängen och tystna sedan mitt i.', 'Det andra laget ska sjunga fortsättningen.', 'Klarar de det inte dricker de 3 straffklunkar.', 'Sedan får det andra laget mobilen och nästa låt.', 'Osäkra på texten? Tryck på Sök upp texten.', FAIR]]]
+    rules: [['Så spelar ni', ['Dela upp er i två lag. Det ena laget har mobilen och får en låt.', 'Sjung början av låten eller refrängen och tystna sedan mitt i.', 'Det andra laget ska sjunga fortsättningen.', 'Klarar de det inte dricker de 3 straffklunkar.', 'Sedan får det andra laget mobilen och nästa låt.', 'Osäkra på texten? Tryck på Sök upp texten.', 'Lägg gärna in refränger själva före spelet. Då visas första halvan, och resten är prickar tills ni trycker på Visa resten.', FAIR]]]
   },
   fragor: {
     name: '200 frågor', group: 'Drickspel, 18+', start: 'question', adult: true, about: 'Säg en siffra och svara på frågan.',
@@ -767,7 +770,7 @@ const newState = () => ({
   teams: [], turn: 0, ending: false, used: [], log: [],
   // Tre varv: words är alla lappar, pile de som är kvar i varvet, carry tid (ms) som spelaren tar med sig.
   words: [], pile: [], round: 0, left: 0, carry: 0,
-  lang: 'Blandat', song: null, singer: 1,  // Sjung vidare
+  lang: 'Blandat', song: null, singer: 1, lyrics: [], shown: false, // Sjung vidare: lyrics är texter som spelarna själva har lagt in
   asked: [], last: 0,                      // 200 frågor: lästa nummer och senaste numret
   names: '', deck: [], at: 0               // Picolo
 });
@@ -789,7 +792,7 @@ function take(s, all, n) {
   if (pool.length < n) { // Räcker inte: börja om, men inte med det som nyss visades.
     const last = s.used.at(-1);
     s.used = s.used.filter(w => !all.some(x => x.w === w));
-    pool = all.filter(x => x.w !== last);
+    pool = all.length > 1 ? all.filter(x => x.w !== last) : all;
   }
   const taken = shuffle(pool).slice(0, n);
   s.used.push(...taken.map(x => x.w));
@@ -797,8 +800,65 @@ function take(s, all, n) {
 }
 const pick = (s, n) => take(s, s.cats.flatMap(c => WORDS[c].map(w => ({ w, c }))), n);
 
+const OWN = 'Egna texter';
+const allSongs = Object.values(SONGS).flat();
+const songPool = s => s.lang === OWN ? s.lyrics : SONGS[s.lang] || allSongs;
+
+// Första halvan sjungs av laget med mobilen, andra halvan göms. En enda rad delas mellan orden.
+function splitLyrics(text) {
+  const lines = text.split('\n').map(x => x.trim()).filter(Boolean);
+  const [parts, glue] = lines.length > 1 ? [lines, '\n'] : [text.trim().split(/\s+/), ' '];
+  const half = Math.ceil(parts.length / 2);
+  return [parts.slice(0, half).join(glue), parts.slice(half).join(glue)];
+}
+const dots = text => text.replace(/\S/g, '\u2022');
+
+// Returnerar ett felmeddelande, eller null när texten är sparad. Samma titel igen ersätter den gamla.
+function addLyrics(s, title, text) {
+  const name = title.trim();
+  if (!name) return 'Skriv låtens titel.';
+  if (!splitLyrics(text)[1]) return 'Klistra in minst två ord.';
+  putLyrics(s, name, '', splitLyrics(text));
+  return null;
+}
+
+function putLyrics(s, name, by, parts) {
+  const { w, artist } = allSongs.find(x => x.w.toLowerCase() === name.toLowerCase()) || { w: name, artist: by };
+  s.lyrics = [...s.lyrics.filter(x => x.w.toLowerCase() !== w.toLowerCase()), { w, artist, parts }];
+}
+
+// En lista med artist, titel, Utelämnad: och Svar:. Början: får stå med men används inte. Artisten behöver bara stå före sin första låt.
+function importLyrics(s, text) {
+  const clean = x => x.replace(/_{2,}/g, '').replace(/^["“”\s]+|["“”/\s]+$/g, '').replace(/\s+\/\s+/g, '\n');
+  const skipped = [];
+  let count = 0, artist = '', heads = [], song = null;
+  const finish = () => {
+    if (!song) return;
+    if (song.name && song.utelämnad && song.svar) {
+      putLyrics(s, song.name, artist, [song.utelämnad, song.svar]);
+      count++;
+    } else skipped.push(song.name || 'en låt utan titel');
+    song = null;
+  };
+  for (const line of text.normalize('NFC').split('\n').map(x => x.trim()).filter(Boolean)) {
+    const [, label, value] = line.match(/^(Början|Utelämnad|Svar)\s*:\s*(.*)$/i) || [];
+    if (!label) { finish(); heads.push(...line.split(/\s+[-\u2013]\s+/)); continue; } // Artist och titel får stå på samma rad.
+    if (heads.length || !song) {
+      if (heads.length > 1) artist = heads.at(-2);
+      song = { name: heads.at(-1) };
+      heads = [];
+    }
+    song[label.toLowerCase()] = clean(value);
+  }
+  finish();
+  if (heads.length) skipped.push(heads.at(-1));
+  const saved = new Set(s.lyrics.map(x => x.w.toLowerCase()));
+  return { count, skipped: skipped.filter(x => !saved.has(x.toLowerCase())) };
+}
+
 function nextSong(s) {
-  s.song = take(s, SONGS[s.lang] || Object.values(SONGS).flat(), 1)[0];
+  s.song = take(s, songPool(s), 1)[0];
+  s.shown = false;
   s.singer = 1 - s.singer;
 }
 
@@ -986,7 +1046,7 @@ const screens = {
   rules: () => {
     const g = GAMES[S.game];
     const extra = {
-      sjung: () => `<fieldset><legend>Låtar</legend>${radios('lang', ['Blandat', 'Svenska', 'Engelska'], '')}</fieldset>`,
+      sjung: () => `<fieldset><legend>Låtar</legend>${radios('lang', ['Blandat', 'Svenska', 'Engelska', OWN], '')}</fieldset><button class="btn outline" data-do="editLyrics">Lägg in refränger (${S.lyrics.length} sparade)</button>`,
       picolo: () => `<label class="field">Spelare, en per rad<textarea name="names" rows="4" autocapitalize="words" autocomplete="off" spellcheck="false">\n${esc(picoloNames(S).join('\n'))}</textarea></label>`
     }[S.game];
     return `
@@ -999,14 +1059,37 @@ const screens = {
 
   song: () => {
     const team = i => esc(S.draft[i].name.trim() || 'Lag ' + (i + 1));
+    const own = S.lyrics.find(x => x.w === S.song.w);
+    const [first, rest] = own ? own.parts : [];
     return `
     <button class="link" data-do="hub">Alla spel</button>
     <h1 tabindex="-1">${team(S.singer)} börjar sjunga</h1>
     <div class="sheet"><div class="text">${esc(S.song.w)}</div><p>${esc(S.song.artist)}</p>
-      <a href="https://www.google.com/search?q=${encodeURIComponent(`${S.song.w} ${S.song.artist} text lyrics`)}" target="_blank" rel="noopener">Sök upp texten</a></div>
-    <p>Tystna mitt i. ${team(1 - S.singer)} sjunger vidare, eller dricker 3 klunkar.</p>
+      ${own ? `<p class="lyrics">${esc(first)}</p>
+      ${S.shown ? `<p class="lyrics">${esc(rest)}</p>` : `<p class="lyrics dots" aria-label="Resten är dold">${dots(rest)}</p><button class="btn outline" data-do="showRest">Visa resten</button>`}</div>` : `
+      <a href="https://www.google.com/search?q=${encodeURIComponent(`${S.song.w} ${S.song.artist} text lyrics`)}" target="_blank" rel="noopener">Sök upp texten</a></div>`}
+    <p>${own ? 'Tystna när prickarna börjar.' : 'Tystna mitt i.'} ${team(1 - S.singer)} sjunger vidare, eller dricker 3 klunkar.</p>
     <button class="btn accent" data-do="nextSong">Nästa låt</button>`;
   },
+
+  lyrics: () => `
+    <button class="link" data-do="rules">Tillbaka</button>
+    <header class="stack"><h1 tabindex="-1">Lägg in refränger</h1><p class="muted">Texterna sparas bara i den här mobilen.</p></header>
+    <form class="stack">
+      <label class="field">Klistra in en hel lista<textarea name="list" rows="6" spellcheck="false" aria-describedby="listhelp"></textarea></label>
+      <p class="muted" id="listhelp">Artist och titel, sedan Utelämnad: och Svar: på egna rader. Svaret göms i spelet.</p>
+      <p class="error" role="alert"></p>
+      <button class="btn accent">Spara listan</button>
+    </form>
+    <h2>Eller en låt i taget</h2>
+    <form class="stack">
+      <label class="field">Låtens titel<input name="title" list="titles" maxlength="80" autocomplete="off"></label>
+      <datalist id="titles">${allSongs.map(x => `<option value="${esc(x.w)}">`).join('')}</datalist>
+      <label class="field">Hela refrängen<textarea name="text" rows="6" maxlength="2000" spellcheck="false"></textarea></label>
+      <p class="error" role="alert"></p>
+      <button class="btn outline">Spara refrängen</button>
+    </form>
+    ${S.lyrics.length ? `<section class="stack"><h2>Sparade (${S.lyrics.length})</h2><ul class="rows">${S.lyrics.map((x, i) => `<li class="row"><span>${esc(x.w)}<small>${esc(x.artist)}</small></span><button class="link" data-do="removeLyrics" data-i="${i}" aria-label="Ta bort ${esc(x.w)}">Ta bort</button></li>`).join('')}</ul></section>` : ''}`,
 
   question: () => `
     <button class="link" data-do="hub">Alla spel</button>
@@ -1234,10 +1317,20 @@ const actions = {
       const error = newDeck(S);
       if (error) { $('.error').textContent = error; return; }
     }
-    if (S.game === 'sjung') nextSong(S);
+    if (S.game === 'sjung') {
+      if (!songPool(S).length) { $('.error').textContent = 'Lägg in minst en refräng först.'; return; }
+      nextSong(S);
+    }
     S.phase = GAMES[S.game].start;
     render();
   },
+  editLyrics() { S.phase = 'lyrics'; render(); },
+  removeLyrics(i) {
+    if (!confirm(`Ta bort texten till ${S.lyrics[i].w}?`)) return;
+    S.lyrics.splice(i, 1);
+    render(false);
+  },
+  showRest() { S.shown = true; render(false); },
   nextSong() { nextSong(S); lockUntil = Date.now() + 400; render(); },
   nextCard() { S.at++; lockUntil = Date.now() + 400; render(); }, // Spärren hindrar att ett dubbeltryck hoppar över ett kort.
   resetQuestions() {
@@ -1301,6 +1394,19 @@ main.addEventListener('input', e => {
 
 main.addEventListener('submit', e => {
   e.preventDefault();
+  if (S.phase === 'lyrics') {
+    const { list, title, text } = e.target.elements;
+    if (list) {
+      const { count, skipped } = importLyrics(S, list.value);
+      if (count) render(false);
+      $('.error').textContent = skipped.length ? `${count} sparade. Något saknas för: ${skipped.join(', ')}.` : count ? '' : 'Hittade inga låtar. Varje låt behöver Utelämnad: och Svar:.';
+      return;
+    }
+    const error = addLyrics(S, title.value, text.value);
+    if (error) e.target.querySelector('.error').textContent = error;
+    else { render(false); $('[name=title]').focus(); }
+    return;
+  }
   const n = Number(e.target.elements.number.value), result = ask(S, n);
   if (result === 'ny') return render();
   $('.error').textContent = result === 'tagen' ? `${n} är redan tagen. Drick 3 klunkar och säg en ny siffra.` : `Säg en siffra mellan 1 och ${QUESTIONS.length}.`;

@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8');
 const logic = html.match(/<script id="logic">([\s\S]*?)<\/script>/)[1];
-const g = new Function(logic + '; return { WORDS, QUESTIONS, SONGS, PROMPTS, VIRUS, GAMES, nextSong, ask, newDeck, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, facingUp, rankTeams, rankPlayers };')();
+const g = new Function(logic + '; return { WORDS, QUESTIONS, SONGS, PROMPTS, VIRUS, GAMES, nextSong, splitLyrics, dots, addLyrics, importLyrics, ask, newDeck, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, facingUp, rankTeams, rankPlayers };')();
 
 const all = Object.values(g.WORDS).flat();
 assert.equal(new Set(all).size, all.length, 'dubblett i ordlistan');
@@ -160,6 +160,33 @@ const l = { ...g.newState(), lang: 'Svenska' };
 const sung = g.SONGS.Svenska.map(() => { g.nextSong(l); return [l.song.w, l.singer]; });
 assert.equal(new Set(sung.map(x => x[0])).size, g.SONGS.Svenska.length);
 assert(sung.every(([w, singer], i) => singer === i % 2 && g.SONGS.Svenska.some(x => x.w === w)));
+
+// Egna refränger: halva visas, resten göms
+assert.deepEqual(g.splitLyrics('rad ett\n\n rad två \nrad tre\n'), ['rad ett\nrad två', 'rad tre']);
+assert.deepEqual(g.splitLyrics('ett två tre fyra'), ['ett två', 'tre fyra']);
+assert.equal(g.dots('rad två\ntre'), '••• •••\n•••');
+const o = { ...g.newState(), lang: 'Egna texter' };
+assert.match(g.addLyrics(o, ' ', 'ett två'), /titel/);
+assert.match(g.addLyrics(o, 'Test', 'ett'), /två ord/);
+assert.equal(g.addLyrics(o, 'dancing queen', 'ett två'), null);
+assert.deepEqual(o.lyrics, [{ w: 'Dancing Queen', artist: 'ABBA', parts: ['ett', 'två'] }]);
+g.addLyrics(o, 'Dancing Queen', 'tre fyra'); // ersätter
+assert.deepEqual(o.lyrics.map(x => x.parts), [['tre', 'fyra']]);
+o.shown = true;
+for (let i = 0; i < 3; i++) { g.nextSong(o); assert.equal(o.song.w, 'Dancing Queen'); } // en enda låt ska inte krascha
+assert.equal(o.shown, false);
+g.addLyrics(o, 'Vår egen låt', 'ett två');
+const turns = [1, 2, 3, 4].map(() => { g.nextSong(o); return o.song.w; });
+assert(turns.every((w, i) => w !== turns[i + 1]));
+
+// Hel lista: artisten ärvs, tomrum och citattecken tas bort, ofullständiga låtar rapporteras
+const im = g.newState();
+assert.deepEqual(g.importLyrics(im, 'ABBA\r\nwaterloo\r\n\r\nBörjan: "ett"\r\nUtelämnad: "två, ______"\r\nSvar: tre\r\nEgen låt\nUtelämnad: “fyra ____”\nSvar: fem\nNågon\nHalv\nBörjan: "sex"\nSist'), { count: 2, skipped: ['Halv', 'Sist'] });
+assert.deepEqual(im.lyrics, [{ w: 'Waterloo', artist: 'ABBA', parts: ['två,', 'tre'] }, { w: 'Egen låt', artist: 'ABBA', parts: ['fyra', 'fem'] }]);
+assert.deepEqual(g.importLyrics(im, ''), { count: 0, skipped: [] });
+// Artist och titel på samma rad, snedstreck blir radbrytning, och en låt som kompletteras senare i listan räknas inte som ofullständig
+assert.deepEqual(g.importLyrics(im, 'A – Låt\nBörjan: x\nB\nLåt\nUtelämnad: "ett / två / ______"\nSvar: tre'), { count: 1, skipped: [] });
+assert.deepEqual(im.lyrics.at(-1), { w: 'Låt', artist: 'B', parts: ['ett\ntvå', 'tre'] });
 
 // Picolo
 const p = g.newState();
