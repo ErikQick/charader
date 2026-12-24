@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8');
 const logic = html.match(/<script id="logic">([\s\S]*?)<\/script>/)[1];
-const g = new Function(logic + '; return { WORDS, QUESTIONS, SONGS, PROMPTS, VIRUS, GAMES, nextSong, splitLyrics, dots, addLyrics, importLyrics, ownSongs, ask, newDeck, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, facingUp, rankTeams, rankPlayers };')();
+const g = new Function(logic + '; return { SECRETS, ICONS, newCrew, secretCard, passOn, WORDS, QUESTIONS, SONGS, PROMPTS, VIRUS, GAMES, nextSong, splitLyrics, dots, addLyrics, importLyrics, ownSongs, ask, newDeck, newState, newGame, current, startTurn, answer, endTurn, saveTurn, toggleEnd, abort, facingUp, rankTeams, rankPlayers };')();
 
 const all = Object.values(g.WORDS).flat();
 assert.equal(new Set(all).size, all.length, 'dubblett i ordlistan');
@@ -196,6 +196,49 @@ g.addLyrics(both, 'ett', 'min egen');
 assert.deepEqual(g.ownSongs(both).map(x => x.w + ' ' + x.parts[1]), ['Två d', 'ett egen']);
 assert.deepEqual([1, 2].map(() => { g.nextSong(both); return both.song.w; }).sort(), ['Två', 'ett']);
 assert.equal(g.importLyrics({ lyrics: [] }, require('node:fs').readFileSync(__dirname + '/latar.txt', 'utf8')).skipped.length, 0);
+
+// Impostor
+assert.equal(Object.keys(g.SECRETS).length, 25);
+for (const [c, list] of Object.entries(g.SECRETS)) {
+  assert(list.length >= 28, c + ' har bara ' + list.length);
+  assert.equal(new Set(list.map(x => x.w.toLowerCase())).size, list.length, 'dubblett i ' + c);
+  for (const x of list) assert(x.w && x.hint && x.w.trim() === x.w && !x.hint.includes('|') && !x.w.toLowerCase().split(' ').includes(x.hint.toLowerCase()), c + ': ' + x.w);
+}
+assert.equal(new Set(g.ICONS).size, g.ICONS.length);
+const crew = n => ({ ...g.newState(), names: Array.from({ length: n }, (_, i) => 'P' + i).join('\n') });
+assert.match(g.newCrew(crew(2)), /minst tre/);
+assert.match(g.newCrew(crew(25)), /Högst 24/);
+assert.match(g.newCrew({ ...crew(4), impCount: 2 }), /högst 1/);
+assert.match(g.newCrew({ ...crew(5), impCount: 3 }), /högst 2/);
+assert.match(g.newCrew({ ...crew(5), impCats: [] }), /kategori/);
+const caught = new Set(), first = new Set();
+for (let i = 0; i < 300; i++) {
+  const c = { ...crew(7), impCount: 3, impCats: ['Länder'] };
+  assert.equal(g.newCrew(c), null);
+  assert.equal(c.crew.filter(p => p.imp).length, 3);
+  assert.equal(c.secret.c, 'Länder');
+  c.crew.forEach((p, j) => p.imp && caught.add(j));
+  first.add(c.starter);
+}
+assert.equal(caught.size, 7); // alla kan bli bedragare
+assert.equal(first.size, 7);  // och alla kan börja
+const imp = crew(3);
+g.newCrew(imp);
+imp.crew.forEach((p, i) => {
+  assert.equal(imp.phase, 'lobby');
+  Object.assign(imp, { who: i, seen: false, phase: 'secret' });
+  g.passOn(imp); // utan att ha tittat händer inget
+  assert(!p.done && imp.phase === 'secret');
+  imp.seen = true;
+  const card = g.secretCard(imp);
+  assert.equal(card.w, p.imp ? 'Bedragare' : imp.secret.w);
+  if (p.imp) {
+    assert(card.c.endsWith(imp.secret.hint));
+    assert(!g.secretCard({ ...imp, impHint: 'Nej' }).c.includes(imp.secret.hint));
+  }
+  g.passOn(imp);
+});
+assert.equal(imp.phase, 'starts');
 
 // Picolo
 const p = g.newState();
